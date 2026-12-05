@@ -14,8 +14,9 @@ on upload day.
 - [ ] Bump `versionCode` for every upload and set a human `versionName` in
       `app/build.gradle.kts`.
 - [ ] Replace the placeholder repository/site URLs if you deploy under another account.
-- [ ] Deploy the website and privacy policy (pages workflow) and verify
-      `https://host4ideas.github.io/LocalWarmEdge/privacy.html` loads.
+- [ ] Enable **Settings → Pages → Source: GitHub Actions** once, then run the pages workflow and
+      verify `https://host4ideas.github.io/LocalWarmEdge/privacy.html` loads. If Actions deployment
+      is blocked by the organization, use **Deploy from a branch → `main` / `docs`** instead.
 - [ ] Make sure the repository is public and the README/license are present. Play reviewers may look
       for a privacy policy URL but they do not require the source to be public.
 - [ ] Confirm you own the rights to distribute **all code and assets**. Model weights are not shipped

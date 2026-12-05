@@ -343,8 +343,22 @@ The repo includes a dependency-free static landing page in [`docs/`](docs/index.
 - `docs/privacy.html` — public privacy policy URL for the Play Store listing.
 - `.github/workflows/pages.yml` — deploys `docs/` to GitHub Pages on every push to `main`.
 
-In GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The site will be
-available at `https://host4ideas.github.io/LocalWarmEdge/`.
+### One-time Pages setup (required)
+
+1. Push the repository to GitHub.
+2. Open **Settings → Pages**.
+3. Under **Build and deployment → Source**, choose **GitHub Actions** and save/enable it.
+4. Then push to `main` (or run **Actions → Deploy website to GitHub Pages → Run workflow**).
+
+The workflow intentionally does **not** call `configure-pages` with `enablement: true`: a
+`GITHUB_TOKEN` cannot create a Pages site on accounts/organizations where that API is restricted.
+That restriction is what produces `Resource not accessible by integration` or
+`Get Pages site failed: Not Found`. Enabling Pages once in the repository settings avoids it.
+
+If your organization blocks GitHub Actions Pages deployment entirely, use the no-workflow fallback:
+**Settings → Pages → Deploy from a branch → `main` / `docs`**. The site is a plain static directory.
+
+The site will be available at `https://host4ideas.github.io/LocalWarmEdge/`.
 
 ---
 
