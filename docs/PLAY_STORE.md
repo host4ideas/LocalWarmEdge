@@ -179,16 +179,11 @@ Use the copy-paste blocks in
 canonical source; the `es-ES`, `fr-FR` and `de-DE` blocks are already localized and character-checked.
 Keep the “models are not included” requirement in every language.
 
-#### Release notes template
+#### Release notes
 
-```text
-LocalWarmEdge 1.0.0
-• Warm-cache LiteRT-LM sessions with configurable TTL and Unload RAM.
-• Glance Quick AI Bar + Preloaded Chat Deck widgets.
-• Local SAF document RAG with bundled SQLite FTS5.
-• Optional encrypted Hugging Face token for gated model downloads.
-• No telemetry, no accounts, backup disabled.
-```
+Use the localized 2.0 “What’s new” copy in
+[`../store-assets/release-notes-2.0.md`](../store-assets/release-notes-2.0.md). Each block is under
+Play’s 500-character limit; paste the matching language when creating the release.
 
 ---
 
