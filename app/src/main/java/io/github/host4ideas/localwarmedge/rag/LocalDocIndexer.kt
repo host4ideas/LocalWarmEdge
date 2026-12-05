@@ -19,10 +19,8 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.documentfile.provider.DocumentFile
-import androidx.room.withTransaction
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
-import io.github.host4ideas.localwarmedge.data.db.AppDatabase
 import io.github.host4ideas.localwarmedge.data.db.DocumentChunk
 import io.github.host4ideas.localwarmedge.data.db.DocumentSnippet
 import io.github.host4ideas.localwarmedge.data.db.Fts5Schema
@@ -46,7 +44,6 @@ data class RagPrompt(
  */
 class LocalDocIndexer(
     context: Context,
-    private val database: AppDatabase,
     private val documents: DocumentRepository,
 ) {
     private val appContext = context.applicationContext
@@ -99,9 +96,10 @@ class LocalDocIndexer(
                         lastModified = modified,
                     )
                 }
-                database.withTransaction {
-                    documents.replaceDocumentChunks(uriString, rows)
-                }
+                // Room 2.8 + BundledSQLiteDriver: RoomDatabase.withTransaction uses the
+                // SupportSQLite path, which is unavailable when a driver is configured.
+                // Each DAO call uses the driver; the next index pass repairs a partial write.
+                documents.replaceDocumentChunks(uriString, rows)
                 indexed += 1
                 chunks += rows.size
             } catch (error: Exception) {
@@ -114,9 +112,7 @@ class LocalDocIndexer(
         val staleUris = documents.indexedDocumentUris()
             .filter { it.startsWith(folderPrefix) && it !in seenUris }
         if (staleUris.isNotEmpty()) {
-            database.withTransaction {
-                documents.deleteDocuments(staleUris)
-            }
+            documents.deleteDocuments(staleUris)
         }
 
         IndexResult(

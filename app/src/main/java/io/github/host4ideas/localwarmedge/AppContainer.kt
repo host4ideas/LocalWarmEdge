@@ -45,7 +45,7 @@ class AppContainer(context: Context) {
     val preloadedChatRepository = PreloadedChatRepository(database.preloadedChatDao())
     val chatRepository = ChatRepository(database.chatMessageDao())
     val documentRepository = DocumentRepository(database.documentChunkDao())
-    val documentIndexer = LocalDocIndexer(appContext, database, documentRepository)
+    val documentIndexer = LocalDocIndexer(appContext, documentRepository)
     val warmClient = WarmServiceClient(appContext)
 
     fun start() {

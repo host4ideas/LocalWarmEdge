@@ -10,6 +10,7 @@ website. They contain no user data, model weights or personal information.
 | `store-listing.md` | Title, short description and full description for `en-US`, `es-ES`, `fr-FR`, `de-DE` | — |
 | `release-notes-2.0.md` | Play Store “What’s new” copy for 2.0 in four languages | Under 500 chars each |
 | `screenshots/` | Six phone screenshots for the store listing | 1080 × 1920 px each |
+| `LocalWarmEdge-FGS-demo.mp4` | Foreground-service demo video for Play Console | 1080 × 2400, 24.7 s |
 | `icon.html` | Editable source for the icon | — |
 | `feature-graphic.html` | Editable source for the feature graphic | — |
 
