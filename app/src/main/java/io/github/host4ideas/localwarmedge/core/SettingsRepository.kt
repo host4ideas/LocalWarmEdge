@@ -1,0 +1,122 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.host4ideas.localwarmedge.core
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * How long a loaded engine/conversation should stay hot after its last use.
+ * No scheduled work is involved; the service merely keeps a low-priority notification visible.
+ */
+enum class WarmTtl(
+    val label: String,
+    val durationMillis: Long?,
+    val alwaysWarm: Boolean = false,
+) {
+    FIVE_MINUTES("5 minutes", 5 * 60_000L),
+    FIFTEEN_MINUTES("15 minutes", 15 * 60_000L),
+    ONE_HOUR("1 hour", 60 * 60_000L),
+    WHILE_CHARGING("While charging", null),
+    ALWAYS("Always warm", null, alwaysWarm = true),
+}
+
+/**
+ * Non-secret preferences. The optional Hugging Face token lives exclusively in
+ * [SecureTokenStore] (EncryptedSharedPreferences backed by the Android Keystore).
+ */
+class SettingsRepository(context: Context) {
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _activeProfileId = MutableStateFlow(prefs.getLong(KEY_ACTIVE_PROFILE, -1L))
+    val activeProfileId: StateFlow<Long> = _activeProfileId.asStateFlow()
+
+    private val _activeModelPath = MutableStateFlow(prefs.getString(KEY_ACTIVE_MODEL, null))
+    val activeModelPath: StateFlow<String?> = _activeModelPath.asStateFlow()
+
+    private val _warmTtl = MutableStateFlow(
+        WarmTtl.entries.firstOrNull { it.name == prefs.getString(KEY_WARM_TTL, null) }
+            ?: WarmTtl.FIFTEEN_MINUTES,
+    )
+    val warmTtl: StateFlow<WarmTtl> = _warmTtl.asStateFlow()
+
+    private val _prewarmOnUnlock = MutableStateFlow(prefs.getBoolean(KEY_PREWARM_UNLOCK, false))
+    val prewarmOnUnlock: StateFlow<Boolean> = _prewarmOnUnlock.asStateFlow()
+
+    private val _prewarmOnBoot = MutableStateFlow(prefs.getBoolean(KEY_PREWARM_BOOT, false))
+    val prewarmOnBoot: StateFlow<Boolean> = _prewarmOnBoot.asStateFlow()
+
+    private val _documentFolderUri = MutableStateFlow(
+        prefs.getString(KEY_DOCUMENT_FOLDER, null),
+    )
+    val documentFolderUri: StateFlow<String?> = _documentFolderUri.asStateFlow()
+
+    fun setActiveProfileId(id: Long) {
+        prefs.edit().putLong(KEY_ACTIVE_PROFILE, id).apply()
+        _activeProfileId.value = id
+    }
+
+    fun setActiveModelPath(path: String?) {
+        prefs.edit().putString(KEY_ACTIVE_MODEL, path).apply()
+        _activeModelPath.value = path
+    }
+
+    fun setWarmTtl(ttl: WarmTtl) {
+        prefs.edit().putString(KEY_WARM_TTL, ttl.name).apply()
+        _warmTtl.value = ttl
+    }
+
+    fun setPrewarmOnUnlock(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PREWARM_UNLOCK, enabled).apply()
+        _prewarmOnUnlock.value = enabled
+    }
+
+    fun setPrewarmOnBoot(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_PREWARM_BOOT, enabled).apply()
+        _prewarmOnBoot.value = enabled
+    }
+
+    fun setDocumentFolderUri(uri: String?) {
+        prefs.edit().putString(KEY_DOCUMENT_FOLDER, uri).apply()
+        _documentFolderUri.value = uri
+    }
+
+    fun warmTtlValue(): WarmTtl = _warmTtl.value
+
+    fun activeProfileIdValue(): Long = _activeProfileId.value
+
+    fun activeModelPathValue(): String? = _activeModelPath.value
+
+    fun prewarmOnUnlockValue(): Boolean = _prewarmOnUnlock.value
+
+    fun prewarmOnBootValue(): Boolean = _prewarmOnBoot.value
+
+    fun documentFolderUriValue(): String? = _documentFolderUri.value
+
+    private companion object {
+        const val PREFS_NAME = "localwarmedge_settings"
+        const val KEY_ACTIVE_PROFILE = "active_profile_id"
+        const val KEY_ACTIVE_MODEL = "active_model_path"
+        const val KEY_WARM_TTL = "warm_ttl"
+        const val KEY_PREWARM_UNLOCK = "prewarm_on_unlock"
+        const val KEY_PREWARM_BOOT = "prewarm_on_boot"
+        const val KEY_DOCUMENT_FOLDER = "document_folder_uri"
+    }
+}

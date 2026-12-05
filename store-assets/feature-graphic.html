@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 500px; overflow: hidden; background: #0b0f15; }
+  body {
+    position: relative; display: flex; align-items: center; gap: 34px;
+    padding: 46px 52px;
+    background:
+      radial-gradient(ellipse 50% 80% at 86% 50%, rgba(255,138,61,.2), transparent 65%),
+      radial-gradient(ellipse 40% 60% at 8% 100%, rgba(255,200,87,.08), transparent 65%),
+      #0b0f15;
+    font-family: system-ui, sans-serif; color: #f6f8fb;
+  }
+  .grid {
+    position: absolute; inset: 0; opacity: .28;
+    background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+    background-size: 58px 58px;
+    mask-image: radial-gradient(ellipse at 50% 50%, #000 20%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse at 50% 50%, #000 20%, transparent 78%);
+  }
+  .left { position: relative; z-index: 2; width: 560px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; font-size: 17px; font-weight: 750; letter-spacing: -.02em; }
+  .brand i {
+    width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(135deg, #ffc857, #ff8a3d); color: #231307; font-style: normal; font-weight: 900;
+  }
+  .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .18em; color: #ffc857; text-transform: uppercase; margin-bottom: 10px; }
+  h1 { font-size: 52px; line-height: .98; letter-spacing: -.05em; font-weight: 850; }
+  h1 span { color: #ff8a3d; }
+  p { margin-top: 16px; font-size: 16px; line-height: 1.5; color: #98a5b8; width: 500px; }
+  .chips { display: flex; gap: 7px; margin-top: 20px; }
+  .chips span { font-size: 10px; font-family: ui-monospace, monospace; color: #98a5b8; border: 1px solid rgba(148,163,184,.24); padding: 5px 8px; border-radius: 6px; }
+  .right { position: relative; z-index: 2; flex: 1; display: grid; place-items: center; }
+  .widget {
+    width: 330px; border-radius: 24px; padding: 16px;
+    background: rgba(16,21,29,.95); border: 1px solid rgba(148,163,184,.25);
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 60px rgba(255,138,61,.12);
+    transform: rotate(2deg);
+  }
+  .wtop { display: flex; align-items: center; gap: 7px; margin-bottom: 12px; font-size: 13px; font-weight: 750; }
+  .wtop i { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 4px rgba(74,222,128,.12); }
+  .wtop em { margin-left: auto; font-style: normal; font-size: 9px; color: #4ade80; letter-spacing: .1em; font-weight: 800; }
+  .wbuttons { display: grid; grid-template-columns: 1.2fr 1fr .9fr; gap: 7px; }
+  .wbuttons span { text-align: center; font-size: 10px; font-weight: 650; padding: 10px 3px; border-radius: 9px; background: #263143; color: #dfe6ef; }
+  .wbuttons .accent { background: #ff8a3d; color: #231307; }
+  .chat {
+    margin-top: 12px; background: #151d28; border: 1px solid rgba(148,163,184,.12); border-radius: 14px; padding: 12px;
+    font-size: 11px; line-height: 1.5; color: #e8edf5;
+  }
+  .chat small { display: block; font-size: 8.5px; color: #2dd4bf; margin-bottom: 4px; }
+  .chat b { color: #ffc857; }
+  .powered { position: absolute; right: 50px; bottom: 28px; font-size: 10px; font-family: ui-monospace, monospace; color: #66748a; letter-spacing: .08em; }
+</style>
+</head>
+<body>
+  <div class="grid"></div>
+  <div class="left">
+    <div class="brand"><i>L</i> LocalWarmEdge</div>
+    <div class="eyebrow">Warm on-device AI · Apache-2.0</div>
+    <h1>Cold starts<br/>are for <span>coffee.</span></h1>
+    <p>Widget tap to tokens. A LiteRT-LM engine stays hot in RAM, the KV cache is prefilled, and local document search never leaves the phone.</p>
+    <div class="chips"><span>Android</span><span>LiteRT-LM</span><span>Glance widgets</span><span>Zero telemetry</span></div>
+  </div>
+  <div class="right">
+    <div class="widget">
+      <div class="wtop"><i></i> LocalWarmEdge <em>WARM</em></div>
+      <div class="wbuttons"><span>Search Docs</span><span>Ask</span><span class="accent">Unload</span></div>
+      <div class="chat"><small>↳ budget.md · 2 passages</small>Q3 pricing was approved at <b>$29/mo</b> with a 15% annual discount.</div>
+    </div>
+  </div>
+  <div class="powered">github.com/host4ideas/LocalWarmEdge</div>
+</body>
+</html>

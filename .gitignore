@@ -1,0 +1,112 @@
+# Copyright 2026 LocalWarmEdge contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Android / Gradle build output
+.gradle/
+build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+.release/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+lint-results*
+/app/release/
+/app/debug/
+/app/profile/
+/app/benchmark/
+artifacts/
+
+# Local machine configuration and signing material
+local.properties
+keystore.properties
+secrets.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+debug.keystore
+release.keystore
+signingConfig.json
+*.log
+
+# IDE files
+.idea/
+*.iml
+*.ipr
+*.iws
+fleet/
+.navigation/
+captures/
+.vscode/
+*.suo
+*.user
+*.userprefs
+
+# Kotlin / KSP caches
+.kotlin/
+kspCaches/
+ksp/
+generated/ksp/
+.gradle.kts.swp
+
+# AI model binaries (never commit weights or converted bundles)
+*.litertlm
+*.litertlm.*
+*.task
+*.tflite
+*.lite
+*.bin
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pte
+*.mlmodel
+*.mlpackage
+*.ckpt
+*.pth
+models/
+model-cache/
+/app/src/main/assets/models/
+/app/src/main/assets/*.litertlm
+/app/src/main/assets/*.task
+/app/src/main/assets/*.gguf
+
+# Large user test documents and private corpora
+/local-docs/
+/test-documents/
+/demo-docs/
+/user-docs/
+/samples/private/
+*.private.txt
+*.private.md
+*.private.pdf
+
+# Secrets and environment files
+.env
+.env.*
+.envrc
+*.secret
+*.secrets
+*.token
+token.txt
+hf_token*
+huggingface_token*
+api_keys*
+**/google-services.json
+**/firebase.json
+
+# OS cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~

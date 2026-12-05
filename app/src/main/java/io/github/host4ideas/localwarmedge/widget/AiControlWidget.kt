@@ -1,0 +1,367 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.host4ideas.localwarmedge.widget
+
+import android.content.Context
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.Button
+import androidx.glance.ButtonDefaults
+import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.material3.ColorProviders as MaterialColorProviders
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
+import io.github.host4ideas.localwarmedge.R
+import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
+import io.github.host4ideas.localwarmedge.service.WarmSnapshot
+import io.github.host4ideas.localwarmedge.service.WarmStatusStore
+import io.github.host4ideas.localwarmedge.ui.QuickOverlayActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private fun widgetTheme() = MaterialColorProviders(
+    lightColorScheme(
+        primary = WidgetPalette.Ember,
+        onPrimary = WidgetPalette.Background,
+        surface = WidgetPalette.Background,
+        onSurface = WidgetPalette.TextPrimary,
+        surfaceVariant = WidgetPalette.Card,
+        onSurfaceVariant = WidgetPalette.TextSecondary,
+    ),
+    darkColorScheme(
+        primary = WidgetPalette.Ember,
+        onPrimary = WidgetPalette.Background,
+        surface = WidgetPalette.Background,
+        onSurface = WidgetPalette.TextPrimary,
+        surfaceVariant = WidgetPalette.Card,
+        onSurfaceVariant = WidgetPalette.TextSecondary,
+    ),
+)
+
+/**
+ * 4x1 Quick AI Bar: live warm status, Search Docs, instant prompt and a pre-warm/unload toggle.
+ * Every action opens the translucent [QuickOverlayActivity] so Android grants a foreground-service
+ * start from a user-visible Activity.
+ */
+class AiControlWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: androidx.glance.GlanceId) {
+        val app = context.applicationContext as LocalWarmEdgeApp
+        val snapshot = WarmStatusStore(context).read()
+        val profiles = withContext(Dispatchers.IO) {
+            runCatching {
+                val activeId = app.container.settings.activeProfileIdValue()
+                val active = app.container.preloadedChatRepository.get(activeId)
+                    ?: app.container.preloadedChatRepository.first()
+                val all = app.container.preloadedChatRepository.getAll()
+                active to all
+            }.getOrDefault(null to emptyList())
+        }
+        val activeProfile = profiles.first
+        val docsProfile = profiles.second.firstOrNull { it.useDocumentContext } ?: activeProfile
+
+        provideContent {
+            GlanceTheme(colors = widgetTheme()) {
+                QuickContent(
+                    snapshot = snapshot,
+                    activeProfile = activeProfile,
+                    docsProfile = docsProfile,
+                )
+            }
+        }
+    }
+}
+
+class AiControlWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = AiControlWidget()
+}
+
+@androidx.compose.runtime.Composable
+private fun QuickContent(
+    snapshot: WarmSnapshot,
+    activeProfile: PreloadedChat?,
+    docsProfile: PreloadedChat?,
+) {
+    val context = LocalContext.current
+    val chatId = activeProfile?.id
+    val warm = snapshot.isWarm || snapshot.isLoading
+    val statusLabel = snapshot.shortLabel()
+    val title = snapshot.profileTitle ?: activeProfile?.title ?: "No chat selected"
+
+    Column(
+        modifier = GlanceModifier.fillMaxSize()
+            .background(ColorProvider(WidgetPalette.Background))
+            .cornerRadius(22.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier.size(9.dp)
+                    .background(ColorProvider(snapshot.dotColor()))
+                    .cornerRadius(6.dp),
+            ) {}
+            Spacer(modifier = GlanceModifier.width(7.dp))
+            Text(
+                text = "LocalWarmEdge",
+                style = TextStyle(
+                    color = ColorProvider(WidgetPalette.TextPrimary),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                maxLines = 1,
+            )
+            Spacer(modifier = GlanceModifier.width(8.dp))
+            Text(
+                text = title,
+                style = TextStyle(
+                    color = ColorProvider(WidgetPalette.TextSecondary),
+                    fontSize = 10.sp,
+                ),
+                maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(),
+            )
+            Text(
+                text = "$statusLabel · $",
+                style = TextStyle(
+                    color = ColorProvider(snapshot.dotColor()),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.height(7.dp))
+
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            CompactButton(
+                text = "Search Docs",
+                modifier = GlanceModifier.defaultWeight().height(32.dp),
+                onClick = actionStartActivity(
+                    WidgetIntents.quickOverlay(context, docsProfile?.id, QuickOverlayActivity.MODE_SEARCH_DOCS),
+                ),
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            CompactButton(
+                text = "Ask",
+                modifier = GlanceModifier.defaultWeight().height(32.dp),
+                onClick = actionStartActivity(
+                    WidgetIntents.quickOverlay(context, chatId, QuickOverlayActivity.MODE_PROMPT),
+                ),
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            CompactButton(
+                text = if (warm) "Unload" else "Warm",
+                modifier = GlanceModifier.defaultWeight().height(32.dp),
+                emphasized = !warm,
+                onClick = actionStartActivity(
+                    WidgetIntents.quickOverlay(
+                        context,
+                        chatId,
+                        if (warm) QuickOverlayActivity.MODE_UNLOAD else QuickOverlayActivity.MODE_PREWARM,
+                    ),
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * 4x2 Preloaded Chat Deck: up to four pinned chats in a compact two-column grid.
+ */
+class PreloadedChatDeckWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: androidx.glance.GlanceId) {
+        val app = context.applicationContext as LocalWarmEdgeApp
+        val snapshot = WarmStatusStore(context).read()
+        val chats = withContext(Dispatchers.IO) {
+            runCatching { app.container.preloadedChatRepository.getPinned() }
+                .getOrDefault(emptyList())
+        }
+        provideContent {
+            GlanceTheme(colors = widgetTheme()) {
+                DeckContent(snapshot, chats)
+            }
+        }
+    }
+}
+
+class PreloadedChatDeckWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = PreloadedChatDeckWidget()
+}
+
+@androidx.compose.runtime.Composable
+private fun DeckContent(snapshot: WarmSnapshot, chats: List<PreloadedChat>) {
+    val context = LocalContext.current
+    Column(
+        modifier = GlanceModifier.fillMaxSize()
+            .background(ColorProvider(WidgetPalette.Background))
+            .cornerRadius(22.dp)
+            .padding(12.dp),
+    ) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_stat_warm),
+                contentDescription = null,
+                modifier = GlanceModifier.size(14.dp),
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            Text(
+                text = "Preloaded chats",
+                style = TextStyle(
+                    color = ColorProvider(WidgetPalette.TextPrimary),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                maxLines = 1,
+            )
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            Text(
+                text = snapshot.shortLabel(),
+                style = TextStyle(
+                    color = ColorProvider(snapshot.dotColor()),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.height(8.dp))
+
+        if (chats.isEmpty()) {
+            Text(
+                text = "Pin chats in LocalWarmEdge to fill this deck.",
+                style = TextStyle(
+                    color = ColorProvider(WidgetPalette.TextSecondary),
+                    fontSize = 11.sp,
+                ),
+                maxLines = 2,
+            )
+        } else {
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    chats.getOrNull(0)?.let { ChatCard(it) }
+                    Spacer(modifier = GlanceModifier.height(6.dp))
+                    chats.getOrNull(2)?.let { ChatCard(it) }
+                }
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    chats.getOrNull(1)?.let { ChatCard(it) }
+                    Spacer(modifier = GlanceModifier.height(6.dp))
+                    chats.getOrNull(3)?.let { ChatCard(it) }
+                }
+            }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun ChatCard(chat: PreloadedChat) {
+    val context = LocalContext.current
+    Column(
+        modifier = GlanceModifier.fillMaxWidth()
+            .height(50.dp)
+            .background(ColorProvider(WidgetPalette.Card))
+            .cornerRadius(13.dp)
+            .padding(horizontal = 9.dp, vertical = 7.dp)
+            .clickable(
+                actionStartActivity(
+                    WidgetIntents.quickOverlay(context, chat.id, QuickOverlayActivity.MODE_PROMPT),
+                ),
+            ),
+    ) {
+        Text(
+            text = chat.title,
+            style = TextStyle(
+                color = ColorProvider(WidgetPalette.TextPrimary),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            maxLines = 1,
+        )
+        Spacer(modifier = GlanceModifier.height(2.dp))
+        Text(
+            text = chat.widgetSubtitle(),
+            style = TextStyle(
+                color = ColorProvider(WidgetPalette.TextSecondary),
+                fontSize = 9.sp,
+            ),
+            maxLines = 1,
+        )
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun CompactButton(
+    text: String,
+    modifier: GlanceModifier,
+    emphasized: Boolean = false,
+    onClick: androidx.glance.action.Action,
+) {
+    Button(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = true,
+        style = TextStyle(
+            color = ColorProvider(if (emphasized) WidgetPalette.Background else WidgetPalette.TextPrimary),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+        ),
+        colors = ButtonDefaults.buttonColors(
+            backgroundColor = ColorProvider(if (emphasized) WidgetPalette.Ember else WidgetPalette.CardPressed),
+            contentColor = ColorProvider(if (emphasized) WidgetPalette.Background else WidgetPalette.TextPrimary),
+        ),
+    )
+}

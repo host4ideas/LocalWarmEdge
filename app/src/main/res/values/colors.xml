@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="lw_background">#FFF8EF</color>
+    <color name="lw_background_dark">#0C1017</color>
+    <color name="lw_ember">#FF8A3D</color>
+    <color name="lw_gold">#FFC857</color>
+    <color name="ic_launcher_background">#0C1017</color>
+</resources>

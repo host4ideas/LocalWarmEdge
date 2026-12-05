@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy Policy — LocalWarmEdge</title>
+  <meta name="description" content="LocalWarmEdge privacy policy: local inference, local RAG, zero telemetry, encrypted optional token and no cloud backup." />
+  <meta name="theme-color" content="#0b0f15" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav-wrap">
+    <nav class="nav" aria-label="Primary">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">L</span><span>LocalWarmEdge</span></a>
+      <div class="nav-links">
+        <a href="index.html#features">Features</a>
+        <a href="index.html#privacy">Privacy</a>
+        <a class="nav-cta" href="https://github.com/host4ideas/LocalWarmEdge" rel="noopener">GitHub</a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="legal-page">
+    <div class="wrap">
+      <a class="legal-back" href="index.html">← Back to LocalWarmEdge</a>
+      <div class="eyebrow">Store-ready privacy policy</div>
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: December 5, 2026</p>
+
+      <p>
+        LocalWarmEdge is an offline-first Android application. It does not operate a server, require
+        an account, or collect telemetry. This page is the public privacy policy referenced by the
+        Google Play listing.
+      </p>
+
+      <h2>What stays on your device</h2>
+      <ul>
+        <li>Chat messages and preloaded chat profiles (Room database in app-private storage)</li>
+        <li>Selected <code>.litertlm</code> model files (app-private storage)</li>
+        <li>Text extracted from folders you explicitly grant through Android's Storage Access Framework</li>
+        <li>The local full-text search index (SQLite FTS5)</li>
+        <li>Warm-state and widget status (non-sensitive SharedPreferences)</li>
+        <li>Your optional Hugging Face token, encrypted with an Android Keystore key</li>
+      </ul>
+      <p>None of this is uploaded, sold, shared with advertisers, or used to train anything.</p>
+
+      <h2>Network access</h2>
+      <p>
+        The app declares the <code>INTERNET</code> permission solely to download a model file that
+        <strong>you</strong> explicitly request from a Hugging Face URL. The request goes directly to
+        Hugging Face or its CDN. The optional token is attached only to Hugging Face hosts. No prompts,
+        documents, chat history or device identifiers are included. If you never use the download
+        button, the app makes no network requests.
+      </p>
+
+      <h2>Permissions</h2>
+      <ul>
+        <li><code>INTERNET</code> — optional model download.</li>
+        <li><code>POST_NOTIFICATIONS</code> — visible keep-alive notification with the “Unload RAM” action.</li>
+        <li><code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>,
+          <code>FOREGROUND_SERVICE_SPECIAL_USE</code> — hold a user-selected model hot in RAM and
+          index local folders.</li>
+        <li><code>RECEIVE_BOOT_COMPLETED</code> — optional pre-warm toggle.</li>
+        <li><code>WAKE_LOCK</code> — lets WorkManager finish local indexing.</li>
+      </ul>
+      <p>
+        The app does not request contacts, location, camera, microphone recording, phone state, or
+        all-files access. Voice dictation delegates to the user's installed Android speech recognizer
+        when the user taps the microphone; that separate recognizer service may have its own
+        network/processing policy and is not operated by LocalWarmEdge.
+      </p>
+
+      <h2>Backup</h2>
+      <p>
+        Android backup is disabled for LocalWarmEdge (<code>android:allowBackup="false"</code>), so
+        model files, chats and documents are not uploaded to Google's backup service.
+      </p>
+
+      <h2>Children</h2>
+      <p>The app is a general-purpose local AI tool and is not directed at children under 13.</p>
+
+      <h2>Changes</h2>
+      <p>
+        Material changes will be reflected on this page and in the app repository. The policy is
+        versioned alongside the source code.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        For privacy questions, open an issue at
+        <a href="https://github.com/host4ideas/LocalWarmEdge">github.com/host4ideas/LocalWarmEdge</a>
+        or use GitHub's private security advisory flow for sensitive reports.
+      </p>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-bottom" style="margin-top:0;border-top:0;padding-top:0">
+      <span>© <span id="year">2026</span> LocalWarmEdge contributors</span>
+      <span>Apache-2.0 · zero telemetry</span>
+    </div>
+  </footer>
+  <script src="app.js" defer></script>
+</body>
+</html>

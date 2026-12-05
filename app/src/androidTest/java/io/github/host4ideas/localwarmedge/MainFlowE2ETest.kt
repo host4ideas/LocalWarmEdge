@@ -1,0 +1,139 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.host4ideas.localwarmedge
+
+import android.Manifest
+import android.os.Build
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.host4ideas.localwarmedge.core.WarmTtl
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Real-app E2E flow: launch the Compose UI, create a preloaded chat through the bottom sheet,
+ * navigate every tab, and verify settings survive Activity recreation.
+ *
+ * Inference itself needs a user-supplied .litertlm model, so model-dependent assertions use the
+ * visible no-model state. The full warm pipeline is covered by the engine and service code paths
+ * plus [DocumentSearchE2ETest] for the real SQLite/FTS5 index.
+ */
+@RunWith(AndroidJUnit4::class)
+class MainFlowE2ETest {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private val app: LocalWarmEdgeApp
+        get() = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun prepareDeterministicState() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            runCatching {
+                InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(
+                    app.packageName,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                )
+            }
+        }
+        // The E2E suite must not depend on a model left over from a manual debug install.
+        app.container.settings.setActiveModelPath(null)
+    }
+
+    @After
+    fun cleanUp() = runBlocking {
+        app.container.preloadedChatRepository.getAll()
+            .filter { it.title.startsWith(E2E_PREFIX) }
+            .forEach { profile ->
+                app.container.chatRepository.clear(profile.id)
+                app.container.preloadedChatRepository.delete(profile.id)
+            }
+        app.container.settings.setWarmTtl(WarmTtl.FIFTEEN_MINUTES)
+        app.container.settings.setPrewarmOnUnlock(false)
+        app.container.settings.setPrewarmOnBoot(false)
+    }
+
+    @Test
+    fun createPreloadedChatAndSeeItInTheEditorList() {
+        composeRule.onNodeWithTag("main_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("tab_chats").performClick()
+        composeRule.onNodeWithTag("profiles_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("add_profile_button").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasTestTag("profile_title"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        val title = "$E2E_PREFIX ${System.currentTimeMillis()}"
+        composeRule.onNodeWithTag("profile_title").performTextReplacement(title)
+        composeRule.onNodeWithTag("profile_prompt").performTextReplacement(
+            "Reply with one short sentence and cite local documents when available.",
+        )
+        composeRule.onNodeWithTag("profile_save").performScrollTo().performClick()
+        composeRule.waitUntil(7_000) {
+            composeRule.onAllNodes(hasTestTag("profile_save"))
+                .fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithTag("profiles_list")
+            .performScrollToNode(androidx.compose.ui.test.hasText(title))
+        composeRule.onAllNodes(androidx.compose.ui.test.hasText(title))
+            .onFirst()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun settingsPersistAcrossActivityRecreation() {
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.onNodeWithTag("settings_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("ttl_ONE_HOUR").performClick()
+        composeRule.onNodeWithTag("ttl_ONE_HOUR").assertIsSelected()
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.onNodeWithTag("settings_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("ttl_ONE_HOUR").assertIsSelected()
+    }
+
+    @Test
+    fun coldStartShowsImportCtaAndModelsTab() {
+        composeRule.onNodeWithTag("no_model_cta").assertIsDisplayed()
+        composeRule.onNodeWithTag("no_model_cta").performClick()
+        composeRule.onNodeWithTag("models_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("import_model_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("models_screen")
+            .performScrollToNode(hasTestTag("download_url"))
+        composeRule.onNodeWithTag("download_url").assertIsDisplayed()
+    }
+
+    private companion object {
+        const val E2E_PREFIX = "E2E -"
+    }
+}

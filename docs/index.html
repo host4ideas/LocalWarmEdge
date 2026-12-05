@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LocalWarmEdge — Warm on-device AI for Android</title>
+  <meta name="description" content="An open-source Android app that keeps LiteRT-LM models hot in RAM, prefills the KV cache and opens a streaming chat from a home-screen widget. Zero telemetry." />
+  <meta name="theme-color" content="#0b0f15" />
+  <meta property="og:title" content="LocalWarmEdge — Cold starts are for coffee" />
+  <meta property="og:description" content="Warm-cache, on-device AI with Glance widgets and local document RAG. Apache-2.0." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://host4ideas.github.io/LocalWarmEdge/" />
+  <meta property="og:image" content="https://host4ideas.github.io/LocalWarmEdge/assets/social.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="canonical" href="https://host4ideas.github.io/LocalWarmEdge/" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav-wrap">
+    <nav class="nav" aria-label="Primary">
+      <a class="brand" href="#top" aria-label="LocalWarmEdge home">
+        <span class="brand-mark" aria-hidden="true">L</span>
+        <span>LocalWarmEdge</span>
+      </a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle navigation">
+        <span></span><span></span>
+      </button>
+      <div class="nav-links" id="nav-links">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#widgets">Widgets</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#build">Build</a>
+        <a class="nav-cta" href="https://github.com/host4ideas/LocalWarmEdge" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7A11.3 11.3 0 0 0 .7 12a11.3 11.3 0 0 0 7.7 10.7c.6.1.8-.2.8-.5v-2c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.2 1.1-3-.1-.3-.5-1.5.1-3 0 0 1-.3 3.1 1.1a10.9 10.9 0 0 1 5.7 0c2.1-1.4 3.1-1.1 3.1-1.1.6 1.5.2 2.7.1 3 .7.8 1.1 1.8 1.1 3 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.3c0 .3.2.6.8.5A11.3 11.3 0 0 0 23.3 12 11.3 11.3 0 0 0 12 .7Z"/></svg>
+          GitHub
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="wrap hero-grid">
+        <div class="hero-copy reveal">
+          <div class="eyebrow"><span class="pulse"></span> Apache-2.0 · on-device · no telemetry</div>
+          <h1>Cold starts<br />are for <span class="coffee">coffee.</span></h1>
+          <p class="lede">
+            LocalWarmEdge keeps a LiteRT-LM model hot in RAM, prefills your system prompt into the
+            KV cache, and opens a streaming chat from a Glance widget. Tap a widget. Get tokens.
+          </p>
+          <div class="cta-row">
+            <a class="btn primary" href="https://github.com/host4ideas/LocalWarmEdge" rel="noopener">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7A11.3 11.3 0 0 0 .7 12a11.3 11.3 0 0 0 7.7 10.7c.6.1.8-.2.8-.5v-2c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.2 1.1-3-.1-.3-.5-1.5.1-3 0 0 1-.3 3.1 1.1a10.9 10.9 0 0 1 5.7 0c2.1-1.4 3.1-1.1 3.1-1.1.6 1.5.2 2.7.1 3 .7.8 1.1 1.8 1.1 3 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.3c0 .3.2.6.8.5A11.3 11.3 0 0 0 23.3 12 11.3 11.3 0 0 0 12 .7Z"/></svg>
+              Star on GitHub
+            </a>
+            <a class="btn ghost" href="#how">See the warm path <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="badges">
+            <span>Android 8+</span>
+            <span>LiteRT-LM 0.18</span>
+            <span>Kotlin 2.4</span>
+            <span>Glance widgets</span>
+            <span>Room + FTS5</span>
+          </div>
+        </div>
+
+        <div class="device-stage reveal" aria-label="App and widget preview">
+          <div class="stage-glow" aria-hidden="true"></div>
+          <div class="phone">
+            <div class="phone-screen">
+              <div class="status-bar"><span>9:41</span><span class="status-icons">▮▮▮ ⌁</span></div>
+              <div class="app-bar">
+                <span class="mini-mark">L</span>
+                <div class="app-title">LocalWarmEdge<small>private · warm · on-device</small></div>
+                <span class="warm-pill"><i></i>Warm</span>
+              </div>
+              <div class="profile-row">
+                <span class="profile-chip active">Search My Docs</span>
+                <span class="profile-chip">Quick Assistant</span>
+                <span class="profile-chip">Code</span>
+              </div>
+              <div class="chat">
+                <div class="bubble user">What did we approve for Q3 pricing?</div>
+                <div class="bubble ai">
+                  <span class="source">↳ budget.md · 2 passages</span>
+                  Q3 pricing was approved at <strong>$29/mo</strong> with a 15% annual discount. Finance signed off on Nov 12.
+                </div>
+                <div class="bubble ai small">
+                  <span class="thinking">Reasoning · 512 tokens</span>
+                  Checking the pricing memo and the finance thread…
+                </div>
+                <div class="streaming"><span></span><span></span><span></span> streaming from RAM</div>
+              </div>
+              <div class="phone-input">Ask across your local docs…<b>↑</b></div>
+            </div>
+          </div>
+
+          <div class="float-widget">
+            <div class="fw-top"><i></i><b>Quick AI</b><span>WARM</span></div>
+            <div class="fw-buttons"><span>Search Docs</span><span>Ask</span><span class="warm">Unload</span></div>
+          </div>
+
+          <div class="float-card">
+            <span class="fc-kicker">KV cache</span>
+            <b>System prompt prefilled</b>
+            <span class="fc-dotline"><i></i>Conversation ready</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap metrics reveal">
+        <div><b>0</b><span>cloud inference calls</span></div>
+        <div><b>1</b><span>inference owner</span></div>
+        <div><b>100%</b><span>on-device</span></div>
+        <div><b>&lt;50ms</b><span>typical FTS5 query</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Why it feels instant</div>
+          <h2>Instant is an architecture,<br />not a loading spinner.</h2>
+          <p>Every design decision removes a cold cost: loading, prefilling, navigating, or re-indexing.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature reveal">
+            <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4.5 13.5H11l-1 8.5 9-12h-6.5L13 2Z"/></svg></div>
+            <h3>Warm in RAM</h3>
+            <p>A foreground service owns one engine and holds it hot for 5 minutes, 15 minutes, an hour, while charging, or until you tap Unload.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v4H4V5Zm0 6h10v4H4v-4Zm0 6h16v3H4v-3Z"/></svg></div>
+            <h3>KV-cache prefill</h3>
+            <p><code>prefillPrefaceOnInit = true</code> evaluates your system prompt during pre-warm, so the first user token starts from a genuinely warm conversation.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8v7H3V4Zm10 0h8v4h-8V4ZM3 13h8v7H3v-7Zm10-3h8v10h-8V10Z"/></svg></div>
+            <h3>Glance widgets</h3>
+            <p>A 4×1 Quick AI Bar with a live status dot and a 4×2 Preloaded Chat Deck. Widget taps open a translucent overlay, not the full app.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM9 12h7v2H9v-2Zm0 4h7v2H9v-2Z"/></svg></div>
+            <h3>Local document RAG</h3>
+            <p>SAF folders → PDF/text extraction → paragraph-aware chunks → real SQLite FTS5. Top-K snippets are injected into the warm conversation.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6c0 5.2 3.8 9 9 10 5.2-1 9-4.8 9-10V6l-9-4Zm0 4.2 5 2.2V12c0 3.4-2.1 6-5 7-2.9-1-5-3.6-5-7V8.4l5-2.2Z"/></svg></div>
+            <h3>Zero telemetry</h3>
+            <p>No analytics, crash SDK, ads or accounts. Chat history, prompts and document text never leave the device. Network is only for a download you start.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v4H7V2ZM5 8h14v14H5V8Zm4 4h6v2H9v-2Zm0 4h6v2H9v-2Z"/></svg></div>
+            <h3>Thread-safe by construction</h3>
+            <p>One dedicated executor owns every native create, generate, cancel and close call. Atomic close guards prevent double-free crashes.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="how">
+      <div class="wrap how-grid">
+        <div class="section-head reveal">
+          <div class="eyebrow">The warm path</div>
+          <h2>Widget tap →<br />tokens from RAM.</h2>
+          <p>No route through a splash screen. No second engine. No re-evaluating the same preface.</p>
+          <a class="text-link" href="https://github.com/host4ideas/LocalWarmEdge#architecture" rel="noopener">
+            Read the full architecture <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+
+        <ol class="steps reveal">
+          <li>
+            <span class="step-num">01</span>
+            <div><b>Pin a Preloaded Chat</b><p>Pick a model, backend, system prompt, thinking budget and optional SAF folder.</p></div>
+          </li>
+          <li>
+            <span class="step-num">02</span>
+            <div><b>Warm the daemon</b><p>AiWarmService initializes the engine and creates a conversation with the preface prefilled into the KV cache.</p></div>
+          </li>
+          <li>
+            <span class="step-num">03</span>
+            <div><b>Tap the widget</b><p>A PendingIntent opens the translucent QuickOverlayActivity with an auto-focused field and voice dictation.</p></div>
+          </li>
+          <li>
+            <span class="step-num">04</span>
+            <div><b>Stream, cite, unload</b><p>FTS5 snippets are injected as context. Tokens stream to the binder. The TTL finishes with a silent Unload RAM action.</p></div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="wrap code-card reveal">
+        <div class="code-head"><span class="dots"><i></i><i></i><i></i></span><span>LiteRtEngineManager.kt</span><span class="code-tag">engine thread</span></div>
+        <pre><code><span class="c">// A single executor owns every native call.</span>
+<span class="k">val</span> conversationConfig = ConversationConfig(
+    systemInstruction = Contents.of(profile.systemPrompt),
+    prefillPrefaceOnInit = <span class="n">true</span>, <span class="c">// KV-cache warm-up</span>
+    thinkingConfig = ThinkingConfig(enabled, budget)
+)
+engine.createConversation(conversationConfig)</code></pre>
+      </div>
+    </section>
+
+    <section class="section" id="widgets">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="eyebrow">Glance, not glance-and-wait</div>
+          <h2>Two widgets.<br />One warm brain.</h2>
+          <p>Status is honest: green means loaded, amber means heating, gray means cold, red needs a model.</p>
+        </div>
+
+        <div class="widget-grid">
+          <article class="widget-demo reveal">
+            <div class="widget-label">4×1 · Quick AI Bar</div>
+            <div class="widget-surface">
+              <div class="ws-top"><i class="dot green"></i><b>LocalWarmEdge</b><span>Search My Docs</span><em>WARM</em></div>
+              <div class="ws-buttons"><span>Search Docs</span><span>Ask</span><span class="accent">Unload</span></div>
+            </div>
+            <p>Live warm status, document search, instant prompt and a pre-warm/unload toggle in a single row.</p>
+          </article>
+
+          <article class="widget-demo reveal">
+            <div class="widget-label">4×2 · Preloaded Chat Deck</div>
+            <div class="widget-surface deck">
+              <div class="ws-top"><i class="dot green"></i><b>Preloaded chats</b><em>WARM</em></div>
+              <div class="deck-grid">
+                <span><b>Search My Docs</b><small>Local docs RAG</small></span>
+                <span><b>Quick Assistant</b><small>GPU · fast chat</small></span>
+                <span><b>Code Summarizer</b><small>CPU · low power</small></span>
+                <span><b>Vision Q&amp;A</b><small>Vision + text</small></span>
+              </div>
+            </div>
+            <p>Up to four pinned chats, each one tap away. Tapping warms the target conversation and opens the overlay.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="rag">
+      <div class="wrap rag-grid">
+        <div class="reveal">
+          <div class="eyebrow">Local RAG</div>
+          <h2>Your documents.<br />Never uploaded.</h2>
+          <p class="lede small">
+            Grant a folder with Android's Storage Access Framework. LocalWarmEdge extracts text,
+            chunks it, and searches a real FTS5 index on-device. The matching passages become context
+            for the model — and sources are cited in the answer.
+          </p>
+          <ul class="checklist">
+            <li>No all-files permission</li>
+            <li>PDF, Markdown, TXT, CSV and text formats</li>
+            <li>Bundled SQLite FTS5 with <code>bm25()</code> + <code>snippet()</code></li>
+            <li>Folder-scoped retrieval per chat profile</li>
+            <li>Stale chunks cleaned by WorkManager</li>
+          </ul>
+        </div>
+        <div class="index-card reveal" aria-label="FTS5 query example">
+          <div class="terminal-bar"><i></i><i></i><i></i><span>document_chunks_fts</span></div>
+          <pre><code><span class="c">-- top-K retrieval, scoped to a SAF folder</span>
+<span class="k">SELECT</span> c.displayName,
+       snippet(fts, <span class="n">0</span>, <span class="s">'['</span>, <span class="s">']'</span>, <span class="s">'…'</span>, <span class="n">28</span>),
+       bm25(fts) <span class="k">AS</span> score
+<span class="k">FROM</span> document_chunks_fts fts
+<span class="k">JOIN</span> document_chunks c <span class="k">ON</span> c.id = fts.rowid
+<span class="k">WHERE</span> document_chunks_fts <span class="k">MATCH</span> ?
+  <span class="k">AND</span> c.documentUri <span class="k">LIKE</span> ? || <span class="s">'%'</span>
+<span class="k">ORDER BY</span> score <span class="k">LIMIT</span> <span class="n">5</span>;</code></pre>
+          <div class="index-foot"><span class="dot green"></span> local index · no network</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="privacy-band" id="privacy">
+      <div class="wrap privacy-grid">
+        <div class="reveal">
+          <div class="eyebrow light">Privacy by construction</div>
+          <h2>Zero telemetry.<br />Zero accounts.<br />Zero excuses.</h2>
+        </div>
+        <div class="privacy-points reveal">
+          <div><b>On-device only</b><span>Inference, RAG, chat history and widget state stay in app-private storage.</span></div>
+          <div><b>Backup off</b><span><code>allowBackup=false</code>. Models, chats and documents never go to cloud backup.</span></div>
+          <div><b>Token, encrypted</b><span>An optional Hugging Face token lives in EncryptedSharedPreferences backed by the Android Keystore.</span></div>
+          <div><b>Network, opt-in</b><span>The only request is a model download you explicitly start. No hidden calls, no analytics SDK.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="build">
+      <div class="wrap build-grid">
+        <div class="section-head reveal">
+          <div class="eyebrow">Open source &amp; buildable</div>
+          <h2>Bring your own<br />.litertlm.</h2>
+          <p>Clone, build with JDK 17 and SDK 36, import a compatible LiteRT-LM bundle, and pick a profile. Weights are never committed or bundled.</p>
+          <div class="cta-row">
+            <a class="btn primary" href="https://github.com/host4ideas/LocalWarmEdge" rel="noopener">Browse the source</a>
+            <a class="btn ghost" href="https://github.com/host4ideas/LocalWarmEdge/blob/main/PRIVACY.md" rel="noopener">Privacy policy</a>
+          </div>
+        </div>
+
+        <div class="build-card reveal">
+          <div class="terminal-bar"><i></i><i></i><i></i><span>bash</span></div>
+          <pre><code>git clone https://github.com/host4ideas/LocalWarmEdge.git
+<span class="k">cd</span> LocalWarmEdge
+./gradlew :app:assembleDebug
+
+<span class="c"># unit tests</span>
+./gradlew testDebugUnitTest
+
+<span class="c"># instrumented E2E (device / emulator)</span>
+./gradlew connectedDebugAndroidTest</code></pre>
+          <div class="model-list">
+            <span class="model-label">Tested families</span>
+            <span>Gemma 3 · 270M / 1B</span>
+            <span>Gemma 3n · E2B / E4B</span>
+            <span>Qwen 2.5 instruct</span>
+            <span>Other .litertlm builds</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-final">
+      <div class="wrap reveal">
+        <span class="eyebrow">Apache-2.0 · built in the open</span>
+        <h2>Make local AI feel<br />like it was always on.</h2>
+        <p>Star the repo, try a warm profile, or contribute a better on-device path.</p>
+        <a class="btn primary big" href="https://github.com/host4ideas/LocalWarmEdge" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .7A11.3 11.3 0 0 0 .7 12a11.3 11.3 0 0 0 7.7 10.7c.6.1.8-.2.8-.5v-2c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.2 1.1-3-.1-.3-.5-1.5.1-3 0 0 1-.3 3.1 1.1a10.9 10.9 0 0 1 5.7 0c2.1-1.4 3.1-1.1 3.1-1.1.6 1.5.2 2.7.1 3 .7.8 1.1 1.8 1.1 3 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.2v3.3c0 .3.2.6.8.5A11.3 11.3 0 0 0 23.3 12 11.3 11.3 0 0 0 12 .7Z"/></svg>
+          github.com/host4ideas/LocalWarmEdge
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div>
+        <a class="brand" href="#top"><span class="brand-mark">L</span><span>LocalWarmEdge</span></a>
+        <p>Warm-cache on-device AI for Android.<br />Apache-2.0. Not affiliated with Google.</p>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/host4ideas/LocalWarmEdge">Source</a>
+        <a href="https://github.com/host4ideas/LocalWarmEdge/blob/main/README.md">Docs</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/host4ideas/LocalWarmEdge/blob/main/LICENSE">License</a>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <span>© <span id="year">2026</span> LocalWarmEdge contributors</span>
+      <span>Built with Kotlin, Compose, Glance &amp; LiteRT-LM.</span>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

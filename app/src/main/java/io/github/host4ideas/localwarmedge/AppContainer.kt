@@ -1,0 +1,68 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.host4ideas.localwarmedge
+
+import android.content.Context
+import io.github.host4ideas.localwarmedge.core.ModelStorage
+import io.github.host4ideas.localwarmedge.core.SecureTokenStore
+import io.github.host4ideas.localwarmedge.core.SettingsRepository
+import io.github.host4ideas.localwarmedge.data.db.AppDatabase
+import io.github.host4ideas.localwarmedge.data.repository.ChatRepository
+import io.github.host4ideas.localwarmedge.data.repository.DocumentRepository
+import io.github.host4ideas.localwarmedge.data.repository.PreloadedChatRepository
+import io.github.host4ideas.localwarmedge.rag.DocumentIndexScheduler
+import io.github.host4ideas.localwarmedge.rag.LocalDocIndexer
+import io.github.host4ideas.localwarmedge.service.WarmServiceClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Simple manual dependency container; no reflection-based DI and no third-party analytics. */
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val settings = SettingsRepository(appContext)
+    val secureTokenStore = SecureTokenStore(appContext)
+    val modelStorage = ModelStorage(appContext)
+
+    val database: AppDatabase by lazy { AppDatabase.build(appContext) }
+    val preloadedChatRepository = PreloadedChatRepository(database.preloadedChatDao())
+    val chatRepository = ChatRepository(database.chatMessageDao())
+    val documentRepository = DocumentRepository(database.documentChunkDao())
+    val documentIndexer = LocalDocIndexer(appContext, database, documentRepository)
+    val warmClient = WarmServiceClient(appContext)
+
+    fun start() {
+        appScope.launch {
+            withContext(Dispatchers.IO) {
+                preloadedChatRepository.seedDefaultsIfEmpty()
+                val activeId = settings.activeProfileIdValue()
+                if (preloadedChatRepository.get(activeId) == null) {
+                    preloadedChatRepository.first()?.let { settings.setActiveProfileId(it.id) }
+                }
+                if (settings.activeModelPathValue() != null &&
+                    modelStorage.findModel(settings.activeModelPathValue()) == null
+                ) {
+                    settings.setActiveModelPath(null)
+                }
+                DocumentIndexScheduler.schedulePeriodic(appContext)
+            }
+        }
+    }
+}

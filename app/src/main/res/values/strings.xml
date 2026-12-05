@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LocalWarmEdge</string>
+    <string name="widget_quick_title">LocalWarmEdge Quick AI</string>
+    <string name="widget_quick_description">Warm status, document search and an instant prompt bar.</string>
+    <string name="widget_deck_title">Preloaded Chat Deck</string>
+    <string name="widget_deck_description">Open a pre-warmed chat in one tap.</string>
+</resources>

@@ -1,0 +1,229 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.host4ideas.localwarmedge.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
+import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
+import io.github.host4ideas.localwarmedge.service.WarmEvent
+import io.github.host4ideas.localwarmedge.service.WarmPhase
+import io.github.host4ideas.localwarmedge.service.WarmSnapshot
+import io.github.host4ideas.localwarmedge.ui.QuickOverlayActivity.Companion.MODE_SEARCH_DOCS
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+data class QuickTurn(
+    val prompt: String,
+    val answer: String,
+    val thinking: String? = null,
+    val sourceCount: Int = 0,
+    val isError: Boolean = false,
+)
+
+data class QuickStreaming(
+    val requestId: String,
+    val prompt: String,
+    val text: String = "",
+    val thinking: String? = null,
+    val started: Boolean = false,
+    val sourceCount: Int = 0,
+)
+
+class QuickOverlayViewModel(
+    private val app: LocalWarmEdgeApp,
+    private val requestedChatId: Long,
+    private val mode: String,
+) : ViewModel() {
+    private val container = app.container
+    private val client = container.warmClient
+    private val settings = container.settings
+
+    private val _turns = MutableStateFlow<List<QuickTurn>>(emptyList())
+    val turns: StateFlow<List<QuickTurn>> = _turns.asStateFlow()
+
+    private val _streaming = MutableStateFlow<QuickStreaming?>(null)
+    val streaming: StateFlow<QuickStreaming?> = _streaming.asStateFlow()
+
+    private val _notice = MutableStateFlow<String?>(null)
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    private val _hasModel = MutableStateFlow(false)
+    val hasModel: StateFlow<Boolean> = _hasModel.asStateFlow()
+
+    val warm: StateFlow<WarmSnapshot> = client.state
+
+    val profile: StateFlow<PreloadedChat?> = container.preloadedChatRepository.chats
+        .map { chats ->
+            chats.firstOrNull { it.id == requestedChatId }
+                ?: chats.firstOrNull { it.id == settings.activeProfileIdValue() }
+                ?: chats.firstOrNull()
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val initialUseDocs: Boolean = mode == MODE_SEARCH_DOCS
+
+    init {
+        viewModelScope.launch {
+            val targetId = requestedChatId.takeIf { it > 0L }
+            if (targetId != null && container.preloadedChatRepository.get(targetId) != null) {
+                settings.setActiveProfileId(targetId)
+            }
+        }
+        viewModelScope.launch { observeEvents() }
+        viewModelScope.launch {
+            profile.filterNotNull().collect { active ->
+                val path = active.modelPath.takeIf { it.isNotBlank() }
+                    ?: settings.activeModelPathValue()
+                _hasModel.value = container.modelStorage.findModel(path) != null
+            }
+        }
+    }
+
+    fun onOpened() {
+        viewModelScope.launch {
+            val active = withTimeoutOrNull(5_000) { profile.filterNotNull().first() }
+                ?: return@launch
+            val path = active.modelPath.takeIf { it.isNotBlank() }
+                ?: settings.activeModelPathValue()
+            if (container.modelStorage.findModel(path) == null) {
+                _notice.value = "Import a .litertlm model in the full app to use this shortcut."
+                return@launch
+            }
+            client.prewarm(active.id)
+        }
+    }
+
+    fun send(prompt: String, useDocuments: Boolean) {
+        val text = prompt.trim()
+        if (text.isEmpty()) return
+        if (_streaming.value != null) return
+        val active = profile.value ?: return
+        val path = active.modelPath.takeIf { it.isNotBlank() }
+            ?: settings.activeModelPathValue()
+        if (container.modelStorage.findModel(path) == null) {
+            _notice.value = "No model selected. Open the full app to import one."
+            return
+        }
+        _notice.value = null
+        val requestId = client.ask(
+            profileId = active.id,
+            prompt = text,
+            useDocuments = useDocuments || active.useDocumentContext,
+        )
+        _streaming.value = QuickStreaming(requestId = requestId, prompt = text)
+    }
+
+    fun stop() {
+        val current = _streaming.value ?: return
+        client.cancel(current.requestId)
+    }
+
+    fun warmToggle() {
+        when (warm.value.phase) {
+            WarmPhase.READY, WarmPhase.LOADING -> client.unload()
+            WarmPhase.IDLE, WarmPhase.ERROR -> {
+                val id = profile.value?.id ?: return
+                if (_hasModel.value) client.prewarm(id) else {
+                    _notice.value = "Import a model in the full app first."
+                }
+            }
+        }
+    }
+
+    private suspend fun observeEvents() {
+        client.events.collect { event ->
+            val current = _streaming.value ?: return@collect
+            when (event) {
+                is WarmEvent.Started -> {
+                    if (event.requestId == current.requestId) {
+                        _streaming.value = current.copy(
+                            started = true,
+                            sourceCount = event.sourceCount,
+                        )
+                    }
+                }
+                is WarmEvent.Token -> {
+                    if (event.requestId == current.requestId) {
+                        _streaming.value = current.copy(
+                            text = event.text,
+                            thinking = event.thinking,
+                            started = true,
+                        )
+                    }
+                }
+                is WarmEvent.Completed -> {
+                    if (event.requestId == current.requestId) {
+                        _turns.value += QuickTurn(
+                            prompt = current.prompt,
+                            answer = event.text,
+                            thinking = event.thinking,
+                            sourceCount = current.sourceCount,
+                        )
+                        _streaming.value = null
+                    }
+                }
+                is WarmEvent.Cancelled -> {
+                    if (event.requestId == current.requestId) {
+                        _turns.value += QuickTurn(
+                            prompt = current.prompt,
+                            answer = event.partialText.ifBlank { "(stopped)" },
+                            thinking = current.thinking,
+                            sourceCount = current.sourceCount,
+                        )
+                        _streaming.value = null
+                    }
+                }
+                is WarmEvent.Failed -> {
+                    if (event.requestId == current.requestId) {
+                        _turns.value += QuickTurn(
+                            prompt = current.prompt,
+                            answer = event.message,
+                            isError = true,
+                        )
+                        _streaming.value = null
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissNotice() {
+        _notice.value = null
+    }
+
+    class Factory(
+        private val app: LocalWarmEdgeApp,
+        private val chatId: Long,
+        private val mode: String,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            require(modelClass.isAssignableFrom(QuickOverlayViewModel::class.java))
+            return QuickOverlayViewModel(app, chatId, mode) as T
+        }
+    }
+}

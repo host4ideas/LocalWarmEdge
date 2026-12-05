@@ -1,0 +1,380 @@
+# LocalWarmEdge
+
+**Warm-cache, on-device AI for Android. Widget tap → tokens — without the cold-start wait.**
+
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
+[![LiteRT-LM](https://img.shields.io/badge/LiteRT--LM-0.18-FF8A3D)](https://github.com/google-ai-edge/LiteRT-LM)
+[![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Telemetry](https://img.shields.io/badge/telemetry-zero-4ADE80)](#privacy--zero-telemetry)
+
+LocalWarmEdge is a clean-room, Apache-2.0 Android app that loads user-supplied **`.litertlm`** models with
+[LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and keeps the right conversation **hot in RAM**.
+Instead of launching a full app and waiting for weights to load, a Glance widget opens a translucent
+bottom-sheet prompt, reuses a pre-initialized engine, and streams the first token from a conversation
+whose system prompt is already in the KV cache.
+
+> Inspired by Google AI Edge Gallery, built independently as an open-source playground for warm-start
+> architecture, local document RAG and home-screen AI entry points. Not affiliated with Google.
+
+**Website:** `https://host4ideas.github.io/LocalWarmEdge/` (deploy the included `docs/` site with GitHub Pages).
+
+---
+
+## Why it feels instant
+
+Most local-AI demos pay three cold costs on every launch:
+
+1. native library + weight loading,
+2. KV-cache construction for the system prompt,
+3. navigating through a full app before typing.
+
+LocalWarmEdge attacks all three:
+
+- A **single-owner inference daemon** keeps one `Engine` and one `Conversation` alive.
+- `prefillPrefaceOnInit = true` puts the chat profile's **system prompt into the KV cache** before the
+  user ever taps.
+- Widgets jump straight to a **translucent QuickOverlayActivity** with an auto-focused field and voice
+  dictation — no full-app cold navigation.
+- A user-configurable TTL (5 min / 15 min / 1 h / while charging / always) bounds RAM and battery use,
+  with a silent notification and an instant **Unload RAM** action.
+
+Cold starts are for coffee.
+
+---
+
+## Features
+
+| Area | What you get |
+| --- | --- |
+| **Warm engine** | `AiWarmService`, a bound + started foreground service owning a single-thread executor. All LiteRT-LM creation, initialization, generation, cancellation and close calls run there. |
+| **Preloaded chat profiles** | Room-backed templates with title, system prompt, model path, GPU/CPU backend, thinking-token budget, optional SAF folder, vision toggle and pin state. |
+| **KV-cache prefill** | `ConversationConfig(prefillPrefaceOnInit = true)` so the preface/system prompt is evaluated during pre-warm, not on first prompt. |
+| **Two Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload) and 4×2 Preloaded Chat Deck (up to four pinned chats). |
+| **Quick overlay** | Bottom-sheet Compose UI with auto-focus, speech recognition, streaming tokens, reasoning channel, source count, stop and “open full app”. |
+| **Local RAG** | SAF folder scanner → PDF/text extraction → paragraph-aware chunker → Room + **bundled SQLite FTS5** external-content index → top-K snippets injected into the warm conversation. |
+| **Background indexing** | `DocumentIndexWorker` (WorkManager) with foreground progress, periodic refresh, stale-document cleanup and folder-prefix filtering. |
+| **Keep-alive controls** | Silent low-priority FGS notification with **Unload RAM**; TTL auto-unload; “while charging” and “always warm” modes; optional boot/unlock pre-warm. |
+| **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
+| **Optional gated downloads** | Direct `.litertlm` downloads from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore — never in `BuildConfig`, Room, WorkManager inputs or logs. |
+| **Zero telemetry** | No analytics, crash reporting, ads or account. No network request unless you start a model download. |
+| **Tests** | JVM unit tests for chunking/query sanitation/model handling; instrumented Compose E2E and real FTS5 E2E tests. |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  W["Glance widgets<br/>4×1 Quick AI · 4×2 Chat Deck"]
+  O["QuickOverlayActivity<br/>translucent bottom sheet"]
+  M["MainActivity<br/>Compose Material 3"]
+  C["WarmServiceClient<br/>binder + SharedFlow"]
+  S["AiWarmService<br/>single-thread executor"]
+  E["LiteRtEngineManager<br/>Engine + Conversation"]
+  K[("KV cache<br/>prefilled system prompt")]
+  R[("Room DB<br/>chats · messages · chunks")]
+  F[("FTS5<br/>document_chunks_fts")]
+  I["DocumentIndexWorker<br/>WorkManager"]
+  D["SAF folders<br/>txt · md · csv · pdf"]
+
+  W -->|PendingIntent| O
+  M --> C
+  O --> C
+  C <-->|local binder| S
+  S --> E
+  E <--> K
+  S --> R
+  R --- F
+  D --> I
+  I --> R
+  E -->|streaming Flow| S
+  S -->|WarmEvent tokens| C
+```
+
+```text
+┌────────────────────┐      binder / SharedFlow      ┌─────────────────────────────┐
+│ MainActivity        │ ───────────────────────────▶ │ AiWarmService               │
+│ QuickOverlayActivity│ ◀─────────────────────────── │ single-thread executor      │
+└─────────┬──────────┘                               │  ├─ LiteRtEngineManager     │
+          │ Glance PendingIntent                     │  │   ├─ Engine (hot)       │
+          ▼                                          │  │   └─ Conversation       │
+┌────────────────────┐                               │  │       + prefilled KV    │
+│ Home-screen widgets │                               │  ├─ Room (chat/RAG)         │
+└────────────────────┘                               │  └─ FTS5 retriever          │
+                                                     └─────────────────────────────┘
+                                                                 ▲
+                                         SAF folders ── WorkManager DocumentIndexWorker
+```
+
+### Warm path, end to end
+
+1. A profile is pinned to a widget. Its model is resolved from app-private storage (or the active model).
+2. The widget launches `QuickOverlayActivity` (or a PREWARM/UNLOAD trampoline mode).
+3. `WarmServiceClient` starts/binds `AiWarmService`; the service posts a silent foreground notification.
+4. `LiteRtEngineManager.prewarm()` runs on the single executor: `Engine(config).initialize()` then
+   `createConversation(ConversationConfig(systemInstruction, prefillPrefaceOnInit = true, …))`.
+5. On send, optional RAG retrieval prepends top-K FTS5 snippets, then `sendMessageAsync(contents)`
+   streams deltas from the already-warm conversation.
+6. Tokens are broadcast as cumulative `WarmEvent.Token` events (drop-safe) and persisted to Room.
+7. The TTL timer unloads the engine, removes the notification and updates both widgets.
+
+### Why a single executor
+
+LiteRT-LM holds native handles. Mixing engine creation, generation, cancellation and close across
+threads is a crash recipe. `AiWarmService` creates exactly one
+`Executors.newSingleThreadExecutor()` and passes it to `LiteRtEngineManager`. The manager wraps it in
+a coroutine dispatcher and routes **every** native call there. Each `Engine` / `Conversation` has an
+`AtomicBoolean` close guard, so overlapping unload/TTL/error paths can never double-close.
+
+---
+
+## Project structure
+
+```
+LocalWarmEdge/
+├── docs/                              # static GitHub Pages site + privacy page
+├── gradle/libs.versions.toml          # pinned versions
+├── app/src/main/java/io/github/host4ideas/localwarmedge/
+│   ├── AppContainer.kt                # manual DI
+│   ├── LocalWarmEdgeApp.kt            # process init, unlock receiver
+│   ├── MainActivity.kt
+│   ├── core/                          # settings, encrypted token, model storage, downloads
+│   ├── data/db/                       # Room entities, DAOs, FTS5 schema
+│   ├── data/repository/               # chat, profiles, documents
+│   ├── engine/LiteRtEngineManager.kt  # thread-safe Engine/Conversation owner
+│   ├── rag/                           # chunker, PDF extractor, indexer, worker, retriever
+│   ├── service/AiWarmService.kt       # warm daemon, TTL, notification, binder
+│   ├── service/WarmServiceClient.kt
+│   ├── widget/                        # Glance 4×1 + 4×2 widgets, intents, updater
+│   └── ui/                            # Compose screens, quick overlay, ViewModels, theme
+├── app/src/test/                      # JVM unit tests
+├── app/src/androidTest/               # Compose E2E + FTS5 E2E
+├── app/src/main/res/xml/              # widget providers, network security config
+├── store-assets/                      # Ready 512px icon + 1024x500 feature graphic
+└── docs/PLAY_STORE.md                 # Publishing checklist
+```
+
+---
+
+## Supported `.litertlm` models
+
+LocalWarmEdge does **not** ship model weights. Import any LiteRT-LM compatible bundle that matches
+your device ABI and RAM:
+
+- Gemma 3 270M / 1B IT `.litertlm` bundles
+- Gemma 3n E2B / E4B (GPU vision path)
+- Qwen 2.5 instruct `.litertlm` bundles
+- Other community `.litertlm` conversions built for the LiteRT-LM runtime
+
+Guidance:
+
+- **64-bit only.** LiteRT-LM 0.18.x ships `arm64-v8a` and `x86_64` native libraries. The Gradle config
+  filters ABIs accordingly.
+- **RAM matters.** A 1B model needs roughly several GB of headroom depending on KV cache size and
+  backend. Start with a small model on 6–8 GB phones.
+- **Vision** requires a multimodal bundle and the per-chat “Vision model” toggle. Gemma 3n vision is
+  configured to use the GPU vision backend.
+- **Thinking** is enabled by a per-profile token budget. `0` disables the reasoning channel.
+- Model metadata/chat templates come from the `.litertlm` file; LocalWarmEdge does not hardcode a
+  template.
+
+Model files are copied to `filesDir/models` and are excluded from git, backup and any upload.
+
+---
+
+## Build & install
+
+### Requirements
+
+- Android Studio (a recent version with AGP 8.13 support) or command-line SDK
+- **JDK 17**
+- **Android SDK 36** (compile/target SDK 36, min SDK 26)
+- A 64-bit Android 8.0+ device or emulator (`arm64-v8a` / `x86_64`)
+
+### Command line
+
+```bash
+git clone https://github.com/host4ideas/LocalWarmEdge.git
+cd LocalWarmEdge
+
+# Debug APK
+./gradlew :app:assembleDebug
+
+# Unit tests
+./gradlew testDebugUnitTest
+
+# Instrumented E2E (device/emulator required; do not run on a production daily driver)
+./gradlew connectedDebugAndroidTest
+
+# Install on a connected device
+./gradlew :app:installDebug
+```
+
+The debug build uses the application id suffix `.debug`; release builds use
+`io.github.host4ideas.localwarmedge`.
+
+> **Build note:** AGP 8.13's bundled R8 prints non-fatal “error parsing Kotlin metadata” warnings
+> while shrinking Kotlin 2.4 classes. The build still succeeds. Keep AGP/R8 and Kotlin paired when
+> upgrading; the test and release builds in this repository are green with this pinned set.
+
+### Release signing
+
+Copy `keystore.properties.example` to `keystore.properties` (git-ignored), point `storeFile` at a
+keystore **outside the repository**, and fill in your own passwords. Then:
+
+```bash
+./gradlew :app:bundleRelease
+```
+
+Without those values the AAB is unsigned, which is fine for local verification but cannot be uploaded
+to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/upload flow.
+
+### First run
+
+1. Open **Models → Import .litertlm** and pick a model file (copied into private storage).
+2. Select it as the active model.
+3. Open **Chats** and edit a preloaded profile: choose model/backend, thinking budget, optional
+   document folder, vision and pin state.
+4. Tap the warm pill in the top bar or the **Warm** button on the 4×1 widget.
+5. Long-press the home screen → Widgets → LocalWarmEdge, then add:
+   - **Quick AI Bar (4×1)** — status dot, Search Docs, Ask, Warm/Unload.
+   - **Preloaded Chat Deck (4×2)** — up to four pinned chats.
+6. Optional: grant notification permission in **Settings** so the keep-alive notification and
+   **Unload RAM** action are visible.
+7. Optional: add a global document folder in **Settings** and press **Reindex now**, or bind a folder
+   per chat.
+
+### Backend tips
+
+- **GPU** gives the lowest latency when the device/driver supports LiteRT GPU delegation.
+- **CPU** is the compatibility path and can be surprisingly good for 270M–1B models with 2–6 threads.
+- If initialization fails, switch the profile to CPU, choose a smaller bundle, or lower the thinking
+  budget. The error appears in the notification and the in-app warm pill.
+
+---
+
+## Local document RAG
+
+- Scans only folders granted through `OpenDocumentTree` (SAF). No `MANAGE_EXTERNAL_STORAGE`.
+- Supported text: `.txt`, `.md`, `.markdown`, `.csv`, `.tsv`, `.log`, plus other `text/*` documents.
+- PDFs are text-extracted on-device with PDFBox; encrypted PDFs and files above the size cap are
+  skipped safely.
+- Chunks are paragraph-aware, ~1,400 chars with ~180-char overlap, capped at 500 docs / 30 MB per doc.
+- Content lives in Room (`document_chunks`). An external-content **FTS5** table is maintained by
+  triggers; retrieval uses `bm25()` ranking and `snippet()` markers.
+- The app ships the official AndroidX `sqlite-bundled` driver, so FTS5 is present even on devices
+  whose platform SQLite omits the module. A defensive `LIKE` path remains for abnormal database
+  states.
+- `DocumentIndexWorker` runs in the background and cleans chunks for deleted files.
+- Search scope: a chat's bound folder wins; otherwise the global folder; otherwise all indexed docs.
+
+---
+
+## Privacy & zero telemetry
+
+- **No analytics, no crash SDK, no ads, no accounts, no remote server.**
+- Chat text, prompts, document text, embeddings/chunks and settings stay in app-private storage.
+- Android backup is disabled (`allowBackup=false`), so chats/models/documents are not uploaded to
+  Google backup.
+- `INTERNET` exists only for optional Hugging Face model downloads. If you never tap download, the app
+  itself makes no network request. Voice dictation is handed to your installed Android speech
+  recognizer, which has its own policy.
+- The optional Hugging Face token is stored with `EncryptedSharedPreferences` + Android Keystore,
+  attached only to allow-listed Hugging Face hosts, never logged and never persisted in WorkManager
+  input data.
+- Widgets read only non-sensitive status/profile data. No prompt text is written to widget state.
+- See [PRIVACY.md](PRIVACY.md) for the store-ready privacy policy.
+
+### Security guidelines for contributors
+
+- Never commit API keys, HF tokens, signing files, keystore passwords, `local.properties`, device IDs,
+  personal paths or real user documents.
+- Never add `.litertlm`, `.task`, `.bin` or `.gguf` files to git. The `.gitignore` blocks them, but do
+  not rely on it alone.
+- Do not add telemetry or hidden network calls. Any network permission/use must be reviewable and
+  user-initiated.
+- Keep the single-executor and safe-close invariants intact.
+- Treat SAF content as untrusted: no path traversal, no execution, bounded sizes, no logging of text.
+- Use release signing via CI secrets/local keystore only; never hardcode a signing password.
+
+---
+
+## Testing
+
+### JVM unit tests
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+- `TextChunkerTest` — paragraph boundaries, overlap, bounds, Unicode, invalid args.
+- `FtsQueryTest` — FTS5 MATCH injection sanitization, stop words, term limits, deduplication.
+- `ModelStorageTest` — filename sanitization, path traversal, size formatting, Hugging Face URL
+  allow-list and extension checks.
+
+### Instrumented E2E tests
+
+```bash
+./gradlew connectedDebugAndroidTest
+```
+
+- `MainFlowE2ETest` — launches the real Compose app, creates a preloaded chat through the modal editor,
+  navigates all tabs, verifies the no-model CTA, and checks settings persist across Activity recreation.
+- `QuickOverlayE2ETest` — launches the widget overlay Activity with a profile and verifies the focused
+  prompt/close flow.
+- `DocumentSearchE2ETest` — runs the real Room + bundled SQLite FTS5 pipeline in memory, including
+  external-content triggers, `bm25()` retrieval and folder-prefix filtering. The bundled driver makes
+  this deterministic across devices and emulators.
+
+Full inference E2E requires a user-supplied `.litertlm` model (weights are intentionally never
+committed). With a model installed, run the unit/E2E suites and manually exercise a widget → overlay →
+streaming turn on a physical device; CI does not download multi-GB weights.
+
+---
+
+## Website (GitHub Pages)
+
+The repo includes a dependency-free static landing page in [`docs/`](docs/index.html):
+
+- `docs/index.html` — hero, interactive phone mockup, features, architecture, privacy, model guide.
+- `docs/styles.css` — responsive dark/orange visual system.
+- `docs/privacy.html` — public privacy policy URL for the Play Store listing.
+- `.github/workflows/pages.yml` — deploys `docs/` to GitHub Pages on every push to `main`.
+
+In GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The site will be
+available at `https://host4ideas.github.io/LocalWarmEdge/`.
+
+---
+
+## Publishing to Google Play
+
+A full click-by-click checklist lives in [`docs/PLAY_STORE.md`](docs/PLAY_STORE.md), covering signing,
+AAB builds, store listing, Data safety, foreground-service declarations, testing tracks and staged
+rollout. Key facts:
+
+- Release application id: `io.github.host4ideas.localwarmedge`
+- Build a signed bundle with `./gradlew bundleRelease`
+- Never commit upload keystores or passwords
+- The app collects no data; declare “No data collected/shared” truthfully
+- Declare the `specialUse`/`dataSync` foreground services and their user-visible purpose
+- Provide the GitHub Pages privacy policy URL
+
+---
+
+## License
+
+Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE).
+
+You may use, modify and distribute the code, including commercially, provided you preserve the
+license and notices. Model weights have their own licenses — check each model card before shipping.
+Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Acknowledgements
+
+- [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) for the on-device inference runtime.
+- AndroidX, Jetpack Compose, Glance, Room, WorkManager and PDFBox-Android.
+- The Android on-device AI community for demonstrating what local-first assistants can be.
+
+This project is independent and is not affiliated with or endorsed by Google.

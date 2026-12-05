@@ -1,0 +1,189 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.host4ideas.localwarmedge.service
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
+import android.util.Log
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * Thin, reference-counted client for [AiWarmService]. Activities call [connect] in onStart and
+ * [disconnect] in onStop. Requests are queued until the local binder is ready, and every method is
+ * safe to call from the main thread.
+ */
+class WarmServiceClient(context: Context) {
+    private val appContext = context.applicationContext
+    private val statusStore = WarmStatusStore(appContext)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val _state = MutableStateFlow(statusStore.read())
+    val state: StateFlow<WarmSnapshot> = _state.asStateFlow()
+
+    private val _events = MutableSharedFlow<WarmEvent>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val events: SharedFlow<WarmEvent> = _events.asSharedFlow()
+
+    private var binder: AiWarmService.WarmBinder? = null
+    private var referenceCount = 0
+    private var shouldBind = false
+    private var stateJob: Job? = null
+    private var eventJob: Job? = null
+    private val pendingAsks = mutableListOf<PendingAsk>()
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            val local = service as? AiWarmService.WarmBinder ?: return
+            binder = local
+            stateJob?.cancel()
+            eventJob?.cancel()
+            stateJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                local.state().collect { _state.value = it }
+            }
+            eventJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                local.events().collect { _events.emit(it) }
+            }
+            val queued = pendingAsks.toList()
+            pendingAsks.clear()
+            queued.forEach { request ->
+                local.ask(
+                    request.requestId,
+                    request.profileId,
+                    request.prompt,
+                    request.useDocuments,
+                    request.imagePath,
+                )
+            }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            binder = null
+            stateJob?.cancel()
+            eventJob?.cancel()
+            _state.value = statusStore.read()
+        }
+    }
+
+    fun connect() {
+        referenceCount += 1
+        if (referenceCount == 1) {
+            shouldBind = true
+            val intent = Intent(appContext, AiWarmService::class.java)
+            val bound = runCatching {
+                appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            }.getOrDefault(false)
+            if (!bound) {
+                shouldBind = false
+                Log.w(TAG, "Could not bind to the warm service.")
+            }
+        }
+    }
+
+    fun disconnect() {
+        referenceCount = (referenceCount - 1).coerceAtLeast(0)
+        if (referenceCount == 0 && shouldBind) {
+            shouldBind = false
+            runCatching { appContext.unbindService(connection) }
+            binder = null
+            stateJob?.cancel()
+            eventJob?.cancel()
+            _state.value = statusStore.read()
+        }
+    }
+
+    /**
+     * Starts the foreground warm-up path and asks the service to prefill the target conversation.
+     * Must be called while an Activity is visible on Android 12+.
+     */
+    fun prewarm(profileId: Long) {
+        AiWarmService.requestPrewarm(appContext, profileId)
+        binder?.ensureWarm(profileId)
+    }
+
+    fun ask(
+        profileId: Long,
+        prompt: String,
+        useDocuments: Boolean,
+        imagePath: String? = null,
+    ): String {
+        val requestId = UUID.randomUUID().toString()
+        // This both ensures a foreground service exists and starts loading the right model.
+        AiWarmService.requestPrewarm(appContext, profileId)
+        val local = binder
+        if (local == null) {
+            pendingAsks += PendingAsk(requestId, profileId, prompt, useDocuments, imagePath)
+        } else {
+            local.ask(requestId, profileId, prompt, useDocuments, imagePath)
+        }
+        return requestId
+    }
+
+    fun cancel(requestId: String) {
+        binder?.cancel(requestId)
+    }
+
+    fun unload() {
+        binder?.unload() ?: AiWarmService.requestUnload(appContext)
+    }
+
+    fun clearChat(profileId: Long) {
+        binder?.clearChat(profileId)
+    }
+
+    fun resetConversation(profileId: Long) {
+        binder?.ensureWarm(profileId)
+    }
+
+    fun rescheduleWarmTtl() {
+        binder?.rescheduleWarmTtl()
+    }
+
+    fun close() {
+        while (referenceCount > 0) disconnect()
+        scope.cancel()
+    }
+
+    private data class PendingAsk(
+        val requestId: String,
+        val profileId: Long,
+        val prompt: String,
+        val useDocuments: Boolean,
+        val imagePath: String?,
+    )
+
+    private companion object {
+        const val TAG = "WarmServiceClient"
+    }
+}
