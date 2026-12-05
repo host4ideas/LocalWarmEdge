@@ -150,6 +150,10 @@ Ready-to-upload artwork lives in [`../store-assets`](../store-assets):
 - `app-icon-512.png` — 512×512, 32-bit PNG, no alpha.
 - `feature-graphic-1024x500.png` — 1024×500 PNG/JPEG, no transparency.
 
+Localized title, short description and full description for English, Spanish, French and German live
+in [`../store-assets/store-listing.md`](../store-assets/store-listing.md). Paste the matching block
+for each Play Console language.
+
 - **App name:** 30 characters max, e.g. `LocalWarmEdge: Warm Local AI`.
 - **Short description** (80 chars), e.g.:
   `Warm on-device AI, widget shortcuts and private document search. No cloud.`
@@ -167,39 +171,12 @@ Ready-to-upload artwork lives in [`../store-assets`](../store-assets):
 - **Privacy policy:** `https://host4ideas.github.io/LocalWarmEdge/privacy.html`.
 - **Support / feedback:** `https://github.com/host4ideas/LocalWarmEdge/issues`.
 
-#### Suggested full description
+#### Full description
 
-```text
-LocalWarmEdge is a private, warm-cache AI runner for Android. Bring your own .litertlm model and
-skip the cold start: a foreground service keeps the engine in RAM, prefills your system prompt into
-the KV cache, and a home-screen widget opens a streaming chat in a translucent bottom sheet.
-
-WHY IT FEELS DIFFERENT
-• Warm in RAM — keep a conversation hot for 5 min, 15 min, an hour, while charging, or until you
-  tap Unload RAM.
-• Zero-latency entry — 4×1 Quick AI Bar and 4×2 Preloaded Chat Deck widgets.
-• Preloaded chat profiles — system prompt, model, GPU/CPU backend, thinking budget, vision toggle
-  and optional document folder.
-• Local document search — grant a folder with Android's SAF picker; text is chunked into a bundled
-  SQLite FTS5 index and cited in answers.
-• Vision Q&A — attach an image to a compatible multimodal model.
-• Voice dictation — use your installed Android speech recognizer from the overlay.
-
-PRIVATE BY CONSTRUCTION
-• Inference, chat history, document text and the RAG index stay on your phone.
-• No account, no analytics SDK, no ads, no crash reporter.
-• Model downloads are optional and user-initiated; gated Hugging Face tokens are encrypted with the
-  Android Keystore.
-• Android backup is disabled for app data.
-
-REQUIREMENTS
-• A 64-bit Android 8.0+ device (arm64-v8a).
-• A compatible .litertlm model that you import yourself. Models are not included or redistributed.
-• Enough RAM for the model size. Start small on 6–8 GB phones.
-
-LocalWarmEdge is Apache-2.0 open source. AI output can be wrong; verify important answers and use
-the in-app feedback link to report harmful or broken output.
-```
+Use the copy-paste blocks in
+[`../store-assets/store-listing.md`](../store-assets/store-listing.md). The English block is the
+canonical source; the `es-ES`, `fr-FR` and `de-DE` blocks are already localized and character-checked.
+Keep the “models are not included” requirement in every language.
 
 #### Release notes template
 
