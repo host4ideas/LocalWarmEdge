@@ -8,6 +8,7 @@ website. They contain no user data, model weights or personal information.
 | `app-icon-512.png` | App icon | 512 × 512 px, 32-bit PNG, no transparency |
 | `feature-graphic-1024x500.png` | Feature graphic | 1024 × 500 px PNG |
 | `store-listing.md` | Title, short description and full description for `en-US`, `es-ES`, `fr-FR`, `de-DE` | — |
+| `screenshots/` | Six phone screenshots for the store listing | 1080 × 1920 px each |
 | `icon.html` | Editable source for the icon | — |
 | `feature-graphic.html` | Editable source for the feature graphic | — |
 
@@ -25,20 +26,12 @@ chrome --headless --hide-scrollbars --force-device-scale-factor=1 \
   "file://$PWD/feature-graphic.html"
 ```
 
-## Still needed for store submission
+## Screenshots
 
-Store listing copy is ready in [`store-listing.md`](store-listing.md) for English, Spanish, French and
-German. Take **2–8 phone screenshots** (16:9 or 9:16, short side ≥ 320 px) on an arm64 device or
-emulator after importing a model:
+Six phone screenshots are ready in [`screenshots/`](screenshots/): warm chat, a real on-device answer,
+preloaded chats, models, warm behavior and privacy. They are 1080 × 1920 (9:16), 24-bit PNG,
+captured from the release build with a Gemma 3 1B model. See
+[`screenshots/README.md`](screenshots/README.md) for the suggested order and regeneration notes.
 
-1. Chat empty state with the “Cold start, cancelled” hero
-2. A streamed answer with a local-document source chip
-3. Preloaded chat editor
-4. Models / import screen
-5. Warm behavior & TTL settings
-6. Notification with **Unload RAM**
-7. 4×1 Quick AI Bar widget on the home screen
-8. 4×2 Preloaded Chat Deck widget
-
-Do not include personal documents, notifications, account names, device IDs or API tokens in the
-screenshots.
+Do not include personal documents, notifications, account names, device IDs or API tokens if you
+recapture them.

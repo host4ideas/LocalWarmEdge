@@ -161,8 +161,9 @@ for each Play Console language.
   downloads, no telemetry, and the fact that users must supply their own `.litertlm` model.
   Do not claim a model is included.
 - **Phone screenshots:** 2–8 screenshots, 16:9 or 9:16, at least 320 px on the short side.
-  Capture the chat hero, the chat with local-doc citations, the preloaded chat editor, the model
-  importer, settings/TTL, and the widget (or overlay).
+  Six ready-to-upload screenshots are in
+  [`../store-assets/screenshots`](../store-assets/screenshots). If you recapture, include the chat
+  hero, a real answer, preloaded chats, models, settings/TTL and the privacy screen.
 - **Tablet screenshots:** optional but recommended if you claim tablet support.
 - **Category:** Tools (or Productivity).
 - **Tags:** on-device AI, local AI, privacy, productivity, LLM.
