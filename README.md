@@ -213,7 +213,8 @@ cd LocalWarmEdge
 ```
 
 The debug build uses the application id suffix `.debug`; release builds use
-`io.github.host4ideas.localwarmedge`.
+`ai.host4ideas.localwarmedge`. (The Kotlin namespace remains
+`io.github.host4ideas.localwarmedge`; Android application ID and code namespace are independent.)
 
 > **Build note:** AGP 8.13's bundled R8 prints non-fatal “error parsing Kotlin metadata” warnings
 > while shrinking Kotlin 2.4 classes. The build still succeeds. Keep AGP/R8 and Kotlin paired when
@@ -368,7 +369,7 @@ A full click-by-click checklist lives in [`docs/PLAY_STORE.md`](docs/PLAY_STORE.
 AAB builds, store listing, Data safety, foreground-service declarations, testing tracks and staged
 rollout. Key facts:
 
-- Release application id: `io.github.host4ideas.localwarmedge`
+- Release application id: `ai.host4ideas.localwarmedge`
 - Build a signed bundle with `./gradlew bundleRelease`
 - Never commit upload keystores or passwords
 - The app collects no data; declare “No data collected/shared” truthfully

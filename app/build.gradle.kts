@@ -49,7 +49,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.host4ideas.localwarmedge"
+        applicationId = "ai.host4ideas.localwarmedge"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

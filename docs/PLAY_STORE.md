@@ -9,7 +9,7 @@ on upload day.
 ## 0. Before you touch Play Console
 
 - [ ] Decide the permanent application id. This repository uses
-      `io.github.host4ideas.localwarmedge`. **An application id can never be changed after the first
+      `ai.host4ideas.localwarmedge`. **An application id can never be changed after the first
       Play upload.** Do not upload a test package you might rename later.
 - [ ] Bump `versionCode` for every upload and set a human `versionName` in
       `app/build.gradle.kts`.
