@@ -88,6 +88,12 @@ app/build/outputs/bundle/release/app-release.aab
 If signing is missing, the file may be `app-release-unsigned.aab` or unsigned. Recheck
 `keystore.properties`.
 
+Release builds pin NDK `27.1.12297006` and set `ndk.debugSymbolLevel = "FULL"`, so AGP embeds
+native symbols under `BUNDLE-METADATA/com.android.tools.build.debugsymbols/` in the AAB. This
+clears Play's "native code without debug symbols" warning. The upstream LiteRT-LM and AndroidX
+libraries are already stripped by their vendors, so the embedded files contain symbol tables but
+no DWARF line information.
+
 Inspect the bundle before upload:
 
 ```bash

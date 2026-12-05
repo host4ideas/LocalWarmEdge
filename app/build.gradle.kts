@@ -47,12 +47,14 @@ android {
 
     namespace = "io.github.host4ideas.localwarmedge"
     compileSdk = 36
+    // Pin the NDK so AGP has a deterministic llvm-strip for native symbol extraction.
+    ndkVersion = "27.1.12297006"
 
     defaultConfig {
         applicationId = "ai.host4ideas.localwarmedge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -75,6 +77,12 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.findByName("release")
+            ndk {
+                // Produce native-debug-symbols.zip for Play Console. Prebuilt
+                // LiteRT-LM/AndroidX libraries are already stripped by their
+                // vendors, so only libraries that still carry symbols benefit.
+                debugSymbolLevel = "FULL"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
