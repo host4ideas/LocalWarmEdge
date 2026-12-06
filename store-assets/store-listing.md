@@ -29,10 +29,11 @@ Warm on-device AI, subagents, skills, MCP, widgets and private search.
 ```text
 LocalWarmEdge keeps a local AI model warm in RAM, so your next question opens without the usual cold start. Download a recommended model in one tap or import your own .litertlm file, then chat privately on your phone — even offline.
 
-NEW IN 3.0
+NEW IN 3.1
 • Tools tab — one place for subagents, local model handoffs, skills, MCP servers, remote AI and a LAN preview server.
 • Parallel subagents — /parallel runs two independent local model tasks and returns both answers; low-RAM devices run them sequentially.
 • Model handoffs — /handoff executes a second installed model, including MobileActions-270M for confirmed device actions (open app, URL, settings or share text).
+• Automatic orchestration — opt-in switches let the model start subagents or run the secondary model without /parallel or /handoff; device actions still need confirmation.
 • Skills and MCP — install Markdown skills from any HTTPS registry, or connect HTTP/SSE MCP servers and call their tools with /mcp.
 • Remote AI proxy — optionally send prompts to your own OpenAI-compatible endpoint. The app only acts as a client to the server you configure.
 • LAN preview — serve a generated site from your phone to other devices on the same Wi-Fi, read-only and only while you keep it running.
@@ -84,10 +85,11 @@ IA local en RAM, subagentes, skills, MCP, widgets y búsqueda privada.
 ```text
 LocalWarmEdge mantiene un modelo de IA local cargado en RAM para que tu próxima pregunta se abra sin el arranque en frío habitual. Descarga un modelo recomendado con un toque o importa tu propio archivo .litertlm y conversa en privado en tu teléfono, incluso sin conexión.
 
-NOVEDADES DE LA 3.0
+NOVEDADES DE LA 3.1
 • Pestaña Herramientas: subagentes, handoff entre modelos, skills, servidores MCP, IA remota y servidor de vista previa LAN.
 • Subagentes en paralelo: /parallel ejecuta dos tareas locales independientes y devuelve ambas respuestas; en equipos con poca RAM se ejecutan en secuencia.
 • Handoff: /handoff ejecuta un segundo modelo instalado, incluido MobileActions-270M para acciones confirmadas (abrir app, URL, ajustes o compartir texto).
+• Orquestación automática: interruptores opcionales permiten que el modelo inicie subagentes o use el modelo secundario sin /parallel ni /handoff; las acciones del dispositivo siguen necesitando confirmación.
 • Skills y MCP: instala skills Markdown desde cualquier registro HTTPS o conecta servidores MCP HTTP/SSE y llama a sus herramientas con /mcp.
 • IA remota: envía prompts a tu propio endpoint compatible con OpenAI; la app solo actúa como cliente del servidor que configures.
 • Vista previa LAN: sirve una web generada desde tu teléfono a otros dispositivos de la misma Wi-Fi, en solo lectura y mientras la mantengas activa.
@@ -139,10 +141,11 @@ IA locale en RAM, sous-agents, skills, MCP, widgets et recherche privée.
 ```text
 LocalWarmEdge garde un modèle d'IA local chargé en RAM pour que votre prochaine question s'ouvre sans le démarrage à froid habituel. Téléchargez un modèle recommandé en un geste ou importez votre propre fichier .litertlm, puis discutez en privé sur votre téléphone, même hors ligne.
 
-NOUVEAUTÉS DE LA 3.0
+NOUVEAUTÉS DE LA 3.1
 • Onglet Outils : sous-agents, handoff entre modèles, skills, serveurs MCP, IA distante et aperçu LAN.
 • Sous-agents parallèles : /parallel lance deux tâches locales indépendantes et renvoie les deux réponses ; sur un appareil à faible RAM, elles s'exécutent en séquence.
 • Handoff : /handoff exécute un second modèle installé, dont MobileActions-270M pour des actions confirmées (ouvrir une app, une URL, les réglages ou partager du texte).
+• Orchestration automatique : le modèle peut lancer des sous-agents ou le second modèle sans commande ; les actions demandent confirmation.
 • Skills et MCP : installez des skills Markdown depuis tout registre HTTPS ou connectez des serveurs MCP HTTP/SSE et appelez leurs outils avec /mcp.
 • IA distante : envoyez vos prompts à votre propre endpoint compatible OpenAI ; l'app agit uniquement comme client du serveur configuré.
 • Aperçu LAN : servez un site généré depuis votre téléphone vers d'autres appareils du même Wi-Fi, en lecture seule et tant que vous le laissez actif.
@@ -194,10 +197,11 @@ Lokale KI im RAM, Subagenten, Skills, MCP, Widgets und private Suche.
 ```text
 LocalWarmEdge hält ein lokales KI-Modell im RAM warm, damit Ihre nächste Frage ohne den üblichen Kaltstart sofort beantwortet wird. Laden Sie ein empfohlenes Modell mit einem Tipp herunter oder importieren Sie Ihre eigene .litertlm-Datei und chatten Sie privat auf Ihrem Smartphone – auch offline.
 
-NEU IN 3.0
+NEU IN 3.1
 • Werkzeuge-Tab: Subagenten, Modell-Handoff, Skills, MCP-Server, Remote-KI und LAN-Vorschau an einem Ort.
 • Parallele Subagenten: /parallel startet zwei unabhängige lokale Aufgaben und liefert beide Antworten; bei wenig RAM laufen sie nacheinander.
 • Modell-Handoff: /handoff führt ein zweites installiertes Modell aus, darunter MobileActions-270M für bestätigte Geräteaktionen (App, URL, Einstellungen öffnen oder Text teilen).
+• Automatische Orchestrierung: Optionale Schalter lassen das Modell Subagenten starten oder das Zweitmodell ohne /parallel oder /handoff ausführen; Geräteaktionen brauchen weiterhin Bestätigung.
 • Skills und MCP: Markdown-Skills aus jedem HTTPS-Register installieren oder MCP-Server per HTTP/SSE verbinden und ihre Tools mit /mcp aufrufen.
 • Remote-KI: Prompts optional an einen eigenen OpenAI-kompatiblen Endpoint senden; die App ist nur Client des konfigurierten Servers.
 • LAN-Vorschau: eine erzeugte Website im selben WLAN bereitstellen, schreibgeschützt und nur solange sie läuft.
@@ -234,10 +238,10 @@ LocalWarmEdge ist Open Source unter Apache-2.0. KI kann Fehler machen: Prüfen S
 
 | Locale | Title | Short description | Full description |
 | --- | ---: | ---: | ---: |
-| `en-US` | 28 / 30 | 70 / 80 | 3,322 / 4,000 |
-| `es-ES` | 23 / 30 | 69 / 80 | 3,737 / 4,000 |
-| `fr-FR` | 25 / 30 | 72 / 80 | 3,857 / 4,000 |
-| `de-DE` | 24 / 30 | 69 / 80 | 3,735 / 4,000 |
+| `en-US` | 28 / 30 | 70 / 80 | 3,494 / 4,000 |
+| `es-ES` | 23 / 30 | 69 / 80 | 3,946 / 4,000 |
+| `fr-FR` | 25 / 30 | 72 / 80 | 3,997 / 4,000 |
+| `de-DE` | 24 / 30 | 69 / 80 | 3,930 / 4,000 |
 
 Counts are characters, including spaces and punctuation. Recheck in Play Console if you edit the
 copy.

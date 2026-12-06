@@ -175,6 +175,16 @@ class QuickOverlayViewModel(
                         )
                     }
                 }
+                is WarmEvent.Notice -> {
+                    if (event.requestId == current.requestId) {
+                        _notice.value = event.message
+                    }
+                }
+                is WarmEvent.DeviceActionProposed -> {
+                    if (event.requestId == current.requestId) {
+                        _notice.value = "Device action ready. Confirm it in the full app."
+                    }
+                }
                 is WarmEvent.Completed -> {
                     if (event.requestId == current.requestId) {
                         _turns.value += QuickTurn(

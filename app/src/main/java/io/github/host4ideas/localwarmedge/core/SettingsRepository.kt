@@ -83,6 +83,18 @@ class SettingsRepository(context: Context) {
     )
     val allowHandoff: StateFlow<Boolean> = _allowHandoff.asStateFlow()
 
+    private val _autoSubagents = MutableStateFlow(
+        prefs.getBoolean(KEY_ALLOW_SUBAGENTS, false) &&
+            prefs.getBoolean(KEY_AUTO_SUBAGENTS, false),
+    )
+    val autoSubagents: StateFlow<Boolean> = _autoSubagents.asStateFlow()
+
+    private val _autoHandoff = MutableStateFlow(
+        prefs.getBoolean(KEY_ALLOW_HANDOFF, false) &&
+            prefs.getBoolean(KEY_AUTO_HANDOFF, false),
+    )
+    val autoHandoff: StateFlow<Boolean> = _autoHandoff.asStateFlow()
+
     private val _secondaryModelPath = MutableStateFlow(
         prefs.getString(KEY_SECONDARY_MODEL, null),
     )
@@ -129,13 +141,41 @@ class SettingsRepository(context: Context) {
     }
 
     fun setAllowSubagents(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_ALLOW_SUBAGENTS, enabled).apply()
+        prefs.edit()
+            .putBoolean(KEY_ALLOW_SUBAGENTS, enabled)
+            .putBoolean(KEY_AUTO_SUBAGENTS, enabled && _autoSubagents.value)
+            .apply()
         _allowSubagents.value = enabled
+        _autoSubagents.value = enabled && _autoSubagents.value
     }
 
     fun setAllowHandoff(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_ALLOW_HANDOFF, enabled).apply()
+        prefs.edit()
+            .putBoolean(KEY_ALLOW_HANDOFF, enabled)
+            .putBoolean(KEY_AUTO_HANDOFF, enabled && _autoHandoff.value)
+            .apply()
         _allowHandoff.value = enabled
+        _autoHandoff.value = enabled && _autoHandoff.value
+    }
+
+    fun setAutoSubagents(enabled: Boolean) {
+        val allowed = enabled && _allowSubagents.value
+        prefs.edit()
+            .putBoolean(KEY_ALLOW_SUBAGENTS, allowed)
+            .putBoolean(KEY_AUTO_SUBAGENTS, allowed)
+            .apply()
+        _allowSubagents.value = allowed
+        _autoSubagents.value = allowed
+    }
+
+    fun setAutoHandoff(enabled: Boolean) {
+        val allowed = enabled && _allowHandoff.value
+        prefs.edit()
+            .putBoolean(KEY_ALLOW_HANDOFF, allowed)
+            .putBoolean(KEY_AUTO_HANDOFF, allowed)
+            .apply()
+        _allowHandoff.value = allowed
+        _autoHandoff.value = allowed
     }
 
     fun setSecondaryModelPath(path: String?) {
@@ -166,6 +206,10 @@ class SettingsRepository(context: Context) {
 
     fun allowHandoffValue(): Boolean = _allowHandoff.value
 
+    fun autoSubagentsValue(): Boolean = _autoSubagents.value
+
+    fun autoHandoffValue(): Boolean = _autoHandoff.value
+
     fun secondaryModelPathValue(): String? = _secondaryModelPath.value
 
     fun remoteEnabledValue(): Boolean = _remoteEnabled.value
@@ -181,6 +225,8 @@ class SettingsRepository(context: Context) {
         const val KEY_SHARE_CHAT_HISTORY = "share_chat_history"
         const val KEY_ALLOW_SUBAGENTS = "allow_subagents"
         const val KEY_ALLOW_HANDOFF = "allow_handoff"
+        const val KEY_AUTO_SUBAGENTS = "auto_subagents"
+        const val KEY_AUTO_HANDOFF = "auto_handoff"
         const val KEY_SECONDARY_MODEL = "secondary_model_path"
         const val KEY_REMOTE_ENABLED = "remote_enabled"
     }

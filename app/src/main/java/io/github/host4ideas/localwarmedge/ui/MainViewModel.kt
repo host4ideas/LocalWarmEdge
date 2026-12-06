@@ -15,7 +15,6 @@
  */
 package io.github.host4ideas.localwarmedge.ui
 
-import android.app.ActivityManager
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -23,6 +22,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
+import io.github.host4ideas.localwarmedge.core.AgentLimits
 import io.github.host4ideas.localwarmedge.core.CatalogModel
 import io.github.host4ideas.localwarmedge.core.ChatImageStore
 import io.github.host4ideas.localwarmedge.core.DeviceAction
@@ -80,6 +80,7 @@ data class StreamingUi(
     val thinking: String? = null,
     val started: Boolean = false,
     val sourceCount: Int = 0,
+    val status: String? = null,
 )
 
 data class IndexUi(
@@ -126,6 +127,8 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     val shareChatHistory: StateFlow<Boolean> = settings.shareChatHistory
     val allowSubagents: StateFlow<Boolean> = settings.allowSubagents
     val allowHandoff: StateFlow<Boolean> = settings.allowHandoff
+    val autoSubagents: StateFlow<Boolean> = settings.autoSubagents
+    val autoHandoff: StateFlow<Boolean> = settings.autoHandoff
     val secondaryModelPath: StateFlow<String?> = settings.secondaryModelPath
     val remoteEnabled: StateFlow<Boolean> = settings.remoteEnabled
 
@@ -396,7 +399,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             _uiMessages.tryEmit("Select a secondary model in Tools first.")
             return
         }
-        val concurrency = subagentConcurrency()
+        val concurrency = AgentLimits.subagentConcurrency(app)
         _pendingImagePath.value = null
         val displayed = "/parallel " + tasks.joinToString(" || ")
         viewModelScope.launch {
@@ -415,6 +418,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                     maxConcurrency = concurrency,
                     systemPrompt = "You are a focused subagent. Answer the assigned task concisely.",
                     timeoutMs = 180_000L,
+                    maxOutputTokens = 384,
                 )
                 val answer = buildString {
                     append("Parallel results (${runs.size} branches, ${model.displayName})\n")
@@ -459,20 +463,30 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                     modelPath = model.file.absolutePath,
                     backend = InferenceBackend.CPU,
                     prompt = raw,
-                    systemPrompt = "If the request is a device action, reply with only a JSON object " +
-                        "using action=open_app/open_url/open_settings/share_text and the package, url " +
-                        "or text field. Otherwise answer normally.",
+                    systemPrompt = "If the request is a device action, reply with exactly one JSON " +
+                        "object and nothing else using action=open_app/open_url/open_settings/" +
+                        "share_text and the package, url or text field. Do not use markdown or " +
+                        "repeated characters. Otherwise answer normally and concisely.",
                     timeoutMs = 120_000L,
+                    maxOutputTokens = 96,
                 )
                 val action = DeviceActionParser.parse(run.text)
                 if (action != null) _pendingDeviceAction.value = action
                 val suffix = action?.let {
                     "\n\nProposed action: ${it.label}. Confirm it in the dialog."
                 }.orEmpty()
+                val answerText = if (
+                    action == null && DeviceActionParser.looksLikeDeviceAction(raw)
+                ) {
+                    "The secondary model did not return a valid device action. Select a " +
+                        "tool-capable model such as MobileActions-270M in Tools, then try again."
+                } else {
+                    run.text.trim()
+                }
                 withContext(Dispatchers.IO) {
                     container.chatRepository.addAssistantMessage(
                         profile.id,
-                        "Handoff · ${run.modelName}\n${run.text.trim()}$suffix",
+                        "Handoff · ${run.modelName}\n$answerText$suffix",
                     )
                 }
             } catch (error: Exception) {
@@ -753,6 +767,10 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     fun setAllowHandoff(enabled: Boolean) = settings.setAllowHandoff(enabled)
 
+    fun setAutoSubagents(enabled: Boolean) = settings.setAutoSubagents(enabled)
+
+    fun setAutoHandoff(enabled: Boolean) = settings.setAutoHandoff(enabled)
+
     fun setSecondaryModel(path: String?) = settings.setSecondaryModelPath(path)
 
     fun setRemoteEnabled(enabled: Boolean) = settings.setRemoteEnabled(enabled)
@@ -783,14 +801,6 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         _webServerRunning.value = false
         _webServerUrl.value = null
         _uiMessages.tryEmit("Web server stopped.")
-    }
-
-    private fun subagentConcurrency(): Int {
-        val manager = app.getSystemService(ActivityManager::class.java)
-        val info = ActivityManager.MemoryInfo()
-        manager?.getMemoryInfo(info)
-        val totalGb = if (info.totalMem > 0L) info.totalMem / (1024L * 1024L * 1024L) else 0L
-        return if (manager?.isLowRamDevice == true || totalGb in 0..5) 1 else 2
     }
 
     private fun ensureSampleSite(): File {
@@ -1142,7 +1152,23 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                             text = event.text,
                             thinking = event.thinking,
                             started = true,
+                            status = null,
                         )
+                    }
+                }
+                is WarmEvent.Notice -> {
+                    if (current?.requestId == event.requestId) {
+                        _streaming.value = current.copy(status = event.message)
+                    }
+                }
+                is WarmEvent.DeviceActionProposed -> {
+                    _pendingDeviceAction.value = DeviceAction(
+                        type = event.type,
+                        value = event.value,
+                        label = event.label,
+                    )
+                    if (current?.requestId == event.requestId) {
+                        _streaming.value = current.copy(status = "Device action ready")
                     }
                 }
                 is WarmEvent.Completed -> {
@@ -1151,6 +1177,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                             text = event.text,
                             thinking = event.thinking,
                             started = true,
+                            status = null,
                         )
                         finishStreamingAfterCommit(event.requestId)
                     }

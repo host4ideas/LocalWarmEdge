@@ -34,6 +34,18 @@ data class DeviceAction(
  */
 object DeviceActionParser {
     private val safePackage = Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")
+    private val actionVerb = Regex(
+        "\\b(open|launch|start|share|send|turn on|turn off|enable|disable)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+    private val deviceTarget = Regex(
+        "\\b(app|application|settings|wifi|wi-fi|bluetooth|url|link|website|browser|screen|flashlight)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Best-effort intent check used to reject malformed device-action handoff output. */
+    fun looksLikeDeviceAction(prompt: String): Boolean =
+        actionVerb.containsMatchIn(prompt) && deviceTarget.containsMatchIn(prompt)
 
     fun parse(text: String): DeviceAction? {
         val start = text.indexOf('{')

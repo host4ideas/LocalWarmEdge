@@ -55,6 +55,7 @@ class SecondaryModelRunner(context: Context) {
         prompt: String,
         systemPrompt: String? = null,
         timeoutMs: Long = 120_000L,
+        maxOutputTokens: Int? = null,
     ): LocalModelRun = withContext(Dispatchers.IO) {
         val modelFile = File(modelPath)
         require(modelFile.isFile && modelFile.canRead()) { "The selected model file is missing." }
@@ -84,6 +85,7 @@ class SecondaryModelRunner(context: Context) {
                             ?.takeIf { it.isNotBlank() }
                             ?.let { Contents.of(it) },
                         prefillPrefaceOnInit = false,
+                        maxOutputToken = maxOutputTokens,
                     ),
                 ).use { conversation ->
                     val message = conversation.sendMessage(prompt)
@@ -111,15 +113,30 @@ class SecondaryModelRunner(context: Context) {
         maxConcurrency: Int = 2,
         systemPrompt: String? = null,
         timeoutMs: Long = 120_000L,
+        maxOutputTokens: Int? = null,
     ): List<LocalModelRun> {
-        require(tasks.isNotEmpty()) { "Give at least one task." }
-        val bounded = tasks.take(maxConcurrency.coerceIn(1, 3))
+        val unique = tasks.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_TASKS)
+        require(unique.isNotEmpty()) { "Give at least one task." }
+        val limit = maxConcurrency.coerceIn(1, 3)
         return coroutineScope {
-            bounded.map { task ->
-                async(Dispatchers.IO) {
-                    run(modelPath, backend, task, systemPrompt, timeoutMs)
-                }
-            }.awaitAll()
+            unique.chunked(limit).flatMap { batch ->
+                batch.map { task ->
+                    async(Dispatchers.IO) {
+                        run(
+                            modelPath = modelPath,
+                            backend = backend,
+                            prompt = task,
+                            systemPrompt = systemPrompt,
+                            timeoutMs = timeoutMs,
+                            maxOutputTokens = maxOutputTokens,
+                        )
+                    }
+                }.awaitAll()
+            }
         }
+    }
+
+    private companion object {
+        const val MAX_TASKS = 4
     }
 }

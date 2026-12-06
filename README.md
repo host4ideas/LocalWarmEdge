@@ -54,8 +54,8 @@ Cold starts are for coffee.
 | **KV-cache prefill** | `ConversationConfig(prefillPrefaceOnInit = true)` so the preface/system prompt is evaluated during pre-warm, not on first prompt. |
 | **Three Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload), 4×2 Preloaded Chat Deck (up to four pinned chats) and a resizable chat-transcript widget with Reply/Open. |
 | **Quick overlay** | Bottom-sheet Compose UI with auto-focus, speech recognition, streaming tokens, reasoning channel, source count, stop and “open full app”. |
-| **Subagents** | `Tools → Allow subagents`; `/parallel task one || task two` runs two independent one-shot local models. Concurrency is 2 on 6 GB+ devices and 1 on low-RAM devices. |
-| **Model handoff** | `/handoff prompt` runs the selected secondary model. Built-in catalog entry `MobileActions-270M` (gated) can propose JSON device actions; only an allow-list is executable and every action requires confirmation. |
+| **Subagents** | `Tools → Allow manual subagents`; `/parallel task one || task two` runs two independent one-shot local models. **Automatic subagents** lets the model choose this path without a slash command. Concurrency is 2 on 6 GB+ devices and 1 on low-RAM devices. |
+| **Model handoff** | `/handoff prompt` runs the selected secondary model. **Automatic model handoff** lets the model choose it for device actions or specialized work. Built-in catalog entry `MobileActions-270M` (gated) can propose JSON device actions; only an allow-list is executable and every action requires confirmation. |
 | **Skills** | Install Markdown/JSON skills or a registry index from any HTTPS URL in **Tools**. Installed skills appear in the chat `/` menu and inject their instructions for one turn. |
 | **MCP** | Connect MCP servers over HTTPS using the HTTP/SSE transport (loopback HTTP is allowed for development), import tools via `tools/list`, refresh them, and call with `/mcp server tool {"json":"args"}`. stdio is intentionally unsupported on Android. |
 | **Remote AI** | Enable an HTTPS OpenAI-compatible endpoint in **Tools** (loopback/emulator HTTP is allowed for testing), then Send streams from the remote server. The app is a client to the user's server, never a developer proxy. |
@@ -66,7 +66,7 @@ Cold starts are for coffee.
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
 | **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
 | **Zero telemetry** | No analytics, crash reporting, ads or account. Network features (downloads, skills, MCP, remote AI, LAN preview) are off by default and user-started. |
-| **Tests** | 44 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation and OpenAI SSE parsing; instrumented Compose/FTS5 E2E tests. |
+| **Tests** | 59 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol and RAM limits; instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -264,8 +264,9 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
    - **Preloaded Chat Deck (4×2)** — up to four pinned chats.
    - **Chat with LocalWarmEdge** — live transcript; **Reply** opens the warm overlay with the
      keyboard focused.
-6. Optional: open **Tools** to enable subagents/handoffs, pick a secondary model, install skills,
-   connect an MCP server, add a remote AI endpoint or start the LAN preview server.
+6. Optional: open **Tools** to enable manual or automatic subagents/handoffs, pick a secondary
+   model, install skills, connect an MCP server, add a remote AI endpoint or start the LAN preview
+   server.
 7. Optional: grant notification permission in **Settings** so the keep-alive notification and
    **Unload RAM** action are visible.
 8. Optional: add a global document folder in **Settings** and press **Reindex now**, or bind a folder
@@ -278,7 +279,7 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 
 | Command | What it does |
 | --- | --- |
-| `/parallel task one || task two` | Runs both tasks on the secondary local model and posts a two-branch answer. Needs **Allow subagents**. |
+| `/parallel task one || task two` | Runs both tasks on the secondary local model and posts a two-branch answer. Needs **Allow manual subagents**. |
 | `/handoff prompt` | Runs one prompt on the secondary model; JSON device actions are parsed and require confirmation. Needs **Allow model handoffs**. |
 | `/skill <id> prompt` | Injects one installed skill's instructions into the next local prompt. Typing `/` lists installed skills. |
 | `/mcp server tool {"key":"value"}` | Calls an imported MCP tool and posts its result in the chat. |
@@ -419,10 +420,10 @@ rollout. Key facts:
 
 ## Roadmap
 
-The 3.0 feature set - subagents, cross-model handoffs, skills/MCP, LAN web server, remote AI
-endpoints, chat widget and the dark-theme audit - is implemented and tracked with acceptance
+The 3.1 feature set - automatic model-directed subagents/handoffs, manual orchestration, skills/MCP,
+LAN web server, remote AI endpoints and the chat widget - is implemented and tracked with acceptance
 criteria, scope decisions and verification evidence in
-[`docs/PLAN-3.0.md`](docs/PLAN-3.0.md). Deferred items are listed there for 3.1.
+[`docs/PLAN-3.0.md`](docs/PLAN-3.0.md). Deferred items are listed there for 3.2.
 
 ---
 

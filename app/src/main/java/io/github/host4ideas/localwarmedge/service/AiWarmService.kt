@@ -30,8 +30,16 @@ import androidx.core.content.ContextCompat
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
+import io.github.host4ideas.localwarmedge.core.AgentLimits
+import io.github.host4ideas.localwarmedge.core.CommandStreamFilter
+import io.github.host4ideas.localwarmedge.core.DeviceAction
+import io.github.host4ideas.localwarmedge.core.DeviceActionParser
+import io.github.host4ideas.localwarmedge.core.LocalModelRun
+import io.github.host4ideas.localwarmedge.core.OrchestrationCommand
+import io.github.host4ideas.localwarmedge.core.OrchestrationProtocol
 import io.github.host4ideas.localwarmedge.core.SharedChatContext
 import io.github.host4ideas.localwarmedge.core.WarmTtl
+import io.github.host4ideas.localwarmedge.data.db.InferenceBackend
 import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
 import io.github.host4ideas.localwarmedge.engine.EnginePhase
 import io.github.host4ideas.localwarmedge.engine.EngineProfile
@@ -369,14 +377,28 @@ class AiWarmService : Service() {
                 null
             }
             val promptForModel = if (contextPrefix.isNullOrBlank()) {
-            rag?.text ?: prompt
-        } else {
-            buildString {
-                append(contextPrefix.trim())
-                append("\n\nUser request:\n")
-                append(rag?.text ?: prompt)
+                rag?.text ?: prompt
+            } else {
+                buildString {
+                    append(contextPrefix.trim())
+                    append("\n\nUser request:\n")
+                    append(rag?.text ?: prompt)
+                }
             }
-        }
+            val (autoParallel, autoHandoff) = automaticFlags()
+            val orchestrationPrompt = OrchestrationProtocol.systemInstructions(
+                autoParallel,
+                autoHandoff,
+            )
+            val promptWithTools = if (orchestrationPrompt == null) {
+                promptForModel
+            } else {
+                buildString {
+                    append(orchestrationPrompt)
+                    append("\n\nUser request:\n")
+                    append(promptForModel)
+                }
+            }
 
             _events.emit(
                 WarmEvent.Started(
@@ -388,25 +410,27 @@ class AiWarmService : Service() {
             )
 
             val contents = if (imagePath != null) {
-                Contents.of(Content.ImageFile(imagePath), Content.Text(promptForModel))
+                Contents.of(Content.ImageFile(imagePath), Content.Text(promptWithTools))
             } else {
-                Contents.of(promptForModel)
+                Contents.of(promptWithTools)
             }
+            val outcome = runOrchestratedTurn(
+                requestId = requestId,
+                firstContents = contents,
+                autoParallel = autoParallel,
+                autoHandoff = autoHandoff,
+                visibleText = fullText,
+                thinkingText = thinkingText,
+            )
 
-            manager.streamContents(contents).collect { chunk ->
-                if (chunk.isFinal) return@collect
-                if (chunk.text.isNotEmpty()) fullText.append(chunk.text)
-                if (!chunk.thinking.isNullOrEmpty()) thinkingText.append(chunk.thinking)
-                _events.emit(
-                    WarmEvent.Token(
-                        requestId = requestId,
-                        text = fullText.toString(),
-                        thinking = thinkingText.toString().takeIf { it.isNotEmpty() },
-                    ),
-                )
+            val baseAnswer = fullText.toString().trim().ifBlank {
+                "The model returned an empty response."
             }
-
-            val answer = fullText.toString().trim().ifBlank { "The model returned an empty response." }
+            val answer = if (outcome.note != null && outcome.deviceAction == null) {
+                "$baseAnswer\n\n- ${outcome.note}"
+            } else {
+                baseAnswer
+            }
             withContext(Dispatchers.IO) {
                 app.container.chatRepository.addAssistantMessage(
                     profileId = profileId,
@@ -461,6 +485,191 @@ class AiWarmService : Service() {
             }
         }
     }
+
+    private fun automaticFlags(): Pair<Boolean, Boolean> {
+        val secondaryReady = app.container.settings.secondaryModelPathValue()
+            ?.let { app.container.modelStorage.findModel(it) } != null
+        return if (secondaryReady) {
+            app.container.settings.autoSubagentsValue() to
+                app.container.settings.autoHandoffValue()
+        } else {
+            false to false
+        }
+    }
+
+    private data class TurnOutcome(
+        val note: String?,
+        val deviceAction: DeviceAction?,
+    )
+
+    private data class CommandResult(
+        val text: String,
+        val note: String?,
+        val deviceAction: DeviceAction?,
+    )
+
+    /**
+     * Runs the warm model and, when automatic orchestration is enabled, follows one or two model
+     * tool requests. Tool text is held back from the UI, the result is fed into the same
+     * conversation, and the final model answer is streamed normally.
+     */
+    private suspend fun runOrchestratedTurn(
+        requestId: String,
+        firstContents: Contents,
+        autoParallel: Boolean,
+        autoHandoff: Boolean,
+        visibleText: StringBuilder,
+        thinkingText: StringBuilder,
+    ): TurnOutcome {
+        val raw = StringBuilder()
+        val filter = if (autoParallel || autoHandoff) CommandStreamFilter() else null
+        manager.streamContents(firstContents).collect { chunk ->
+            if (chunk.isFinal) return@collect
+            if (!chunk.thinking.isNullOrEmpty()) {
+                thinkingText.append(chunk.thinking)
+            }
+            if (chunk.text.isNotEmpty()) {
+                raw.append(chunk.text)
+                val publish = filter?.accept(chunk.text) ?: chunk.text
+                if (publish.isNotEmpty()) {
+                    visibleText.append(publish)
+                    _events.emit(
+                        WarmEvent.Token(
+                            requestId = requestId,
+                            text = visibleText.toString(),
+                            thinking = thinkingText.toString().takeIf { it.isNotEmpty() },
+                        ),
+                    )
+                }
+            } else if (!chunk.thinking.isNullOrEmpty() && visibleText.isNotEmpty()) {
+                _events.emit(
+                    WarmEvent.Token(
+                        requestId = requestId,
+                        text = visibleText.toString(),
+                        thinking = thinkingText.toString(),
+                    ),
+                )
+            }
+        }
+
+        val command = OrchestrationProtocol.parse(raw.toString(), autoParallel, autoHandoff)
+        if (command == null) {
+            val tail = if (OrchestrationProtocol.isCommandStart(raw.toString())) {
+                ""
+            } else {
+                filter?.finish().orEmpty()
+            }
+            if (tail.isNotEmpty()) {
+                visibleText.append(tail)
+                _events.emit(
+                    WarmEvent.Token(
+                        requestId = requestId,
+                        text = visibleText.toString(),
+                        thinking = thinkingText.toString().takeIf { it.isNotEmpty() },
+                    ),
+                )
+            }
+            if (visibleText.isEmpty()) {
+                visibleText.append(
+                    if (OrchestrationProtocol.isCommandStart(raw.toString())) {
+                        "The model produced an invalid automatic tool request. Try rephrasing, " +
+                            "or use /parallel or /handoff directly."
+                    } else {
+                        "The model could not produce an answer. Please refine the request."
+                    },
+                )
+            }
+            return TurnOutcome(note = null, deviceAction = null)
+        }
+
+        // The app executes the model-selected tool and returns its output directly. Asking the same
+        // 4k-context model to synthesize a second turn can overflow the window and adds latency, so
+        // the branch/handoff output is the answer.
+        val result = runCommand(requestId, command)
+        if (result.deviceAction != null) {
+            val action = result.deviceAction
+            _events.emit(
+                WarmEvent.DeviceActionProposed(
+                    requestId = requestId,
+                    type = action.type,
+                    value = action.value,
+                    label = action.label,
+                ),
+            )
+            visibleText.append(result.text.trim())
+            visibleText.append(
+                "\n\nProposed action: ${action.label}. Confirm it in the dialog.",
+            )
+            return TurnOutcome(note = result.note, deviceAction = action)
+        }
+        visibleText.append(result.text.trim())
+        return TurnOutcome(note = result.note, deviceAction = null)
+    }
+
+    private suspend fun runCommand(
+        requestId: String,
+        command: OrchestrationCommand,
+    ): CommandResult {
+        val modelPath = app.container.settings.secondaryModelPathValue()
+            ?: throw IllegalStateException("Select a secondary model in Tools first.")
+        val model = app.container.modelStorage.findModel(modelPath)
+            ?: throw IllegalStateException("The selected secondary model is missing.")
+
+        return when (command) {
+            is OrchestrationCommand.Parallel -> {
+                _events.emit(
+                    WarmEvent.Notice(
+                        requestId,
+                        "Running ${command.tasks.size} local subagents...",
+                    ),
+                )
+                val runs = app.container.secondaryRunner.runParallel(
+                    modelPath = model.file.absolutePath,
+                    backend = InferenceBackend.CPU,
+                    tasks = command.tasks,
+                    maxConcurrency = AgentLimits.subagentConcurrency(this),
+                    systemPrompt = SUBAGENT_SYSTEM_PROMPT,
+                    timeoutMs = 180_000L,
+                    maxOutputTokens = 384,
+                )
+                CommandResult(
+                    text = OrchestrationProtocol.parallelResult(runs),
+                    note = "Ran ${runs.size} subagent(s) on ${model.displayName}",
+                    deviceAction = null,
+                )
+            }
+            is OrchestrationCommand.Handoff -> {
+                _events.emit(
+                    WarmEvent.Notice(requestId, "Handing off to ${model.displayName}..."),
+                )
+                val run = app.container.secondaryRunner.run(
+                    modelPath = model.file.absolutePath,
+                    backend = InferenceBackend.CPU,
+                    prompt = command.prompt,
+                    systemPrompt = HANDOFF_SYSTEM_PROMPT,
+                    timeoutMs = 120_000L,
+                    maxOutputTokens = 96,
+                )
+                val action = DeviceActionParser.parse(run.text)
+                if (action == null && DeviceActionParser.looksLikeDeviceAction(command.prompt)) {
+                    CommandResult(
+                        text = "The secondary model did not return a valid device action. " +
+                            "Select a tool-capable model such as MobileActions-270M in Tools, " +
+                            "then try again.",
+                        note = "Handoff: ${model.displayName}",
+                        deviceAction = null,
+                    )
+                } else {
+                    CommandResult(
+                        text = run.text,
+                        note = "Handoff: ${model.displayName}",
+                        deviceAction = action,
+                    )
+                }
+            }
+        }
+    }
+
 
     private fun cancelActiveRequest() {
         requestJob?.cancel()
@@ -664,6 +873,16 @@ class AiWarmService : Service() {
         private const val TAG = "AiWarmService"
         private const val DEFAULT_UNPLUGGED_TTL_MS = 15 * 60_000L
         private const val ERROR_NOTIFICATION_TIMEOUT_MS = 2 * 60_000L
+
+        private const val SUBAGENT_SYSTEM_PROMPT =
+            "You are a focused subagent. Answer the assigned task concisely and completely. " +
+                "Do not mention other branches or tool mechanics."
+
+        private const val HANDOFF_SYSTEM_PROMPT =
+            "If the request is a device action, reply with exactly one JSON object and nothing " +
+                "else. Use action=open_app/open_url/open_settings/share_text and the package, url " +
+                "or text field. Do not use markdown, explanations or repeated characters. " +
+                "Otherwise answer normally and concisely."
 
         const val ACTION_ENSURE_WARM = "io.github.host4ideas.localwarmedge.action.ENSURE_WARM"
         const val ACTION_UNLOAD = "io.github.host4ideas.localwarmedge.action.UNLOAD"

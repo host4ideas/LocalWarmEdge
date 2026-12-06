@@ -58,6 +58,20 @@ sealed interface WarmEvent {
         val thinking: String?,
     ) : WarmEvent
 
+    /** Progress from an automatic orchestration step; not part of the answer transcript. */
+    data class Notice(
+        override val requestId: String,
+        val message: String,
+    ) : WarmEvent
+
+    /** A handoff produced a safe device action that still needs explicit user confirmation. */
+    data class DeviceActionProposed(
+        override val requestId: String,
+        val type: String,
+        val value: String,
+        val label: String,
+    ) : WarmEvent
+
     data class Cancelled(
         override val requestId: String,
         val partialText: String,

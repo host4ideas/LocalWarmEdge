@@ -18,6 +18,7 @@ package io.github.host4ideas.localwarmedge.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeviceActionParserTest {
@@ -46,5 +47,14 @@ class DeviceActionParserTest {
     @Test
     fun ignoresNonJsonText() {
         assertNull(DeviceActionParser.parse("I could not decide."))
+    }
+
+    @Test
+    fun detectsDeviceActionIntent() {
+        assertTrue(DeviceActionParser.looksLikeDeviceAction("Open the Android settings app."))
+        assertTrue(DeviceActionParser.looksLikeDeviceAction("Share this text with another app"))
+        assertTrue(DeviceActionParser.looksLikeDeviceAction("Open https://example.com in the browser"))
+        assertTrue(!DeviceActionParser.looksLikeDeviceAction("Explain how cats sleep."))
+        assertTrue(!DeviceActionParser.looksLikeDeviceAction("Open a discussion about AI."))
     }
 }

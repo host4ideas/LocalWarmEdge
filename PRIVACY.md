@@ -47,6 +47,14 @@ The chat transcript widget shows the latest messages of the active profile on yo
 launcher and any device user who can see the screen may be able to read them. Use the chat widget
 only on a home screen you are comfortable exposing the transcript on.
 
+## Automatic local orchestration
+
+If you enable **Automatic subagents** or **Automatic model handoff** in Tools, the on-device model
+may ask the app to run the secondary local model without a slash command. This happens entirely on
+your device and sends no data to the developer. Device actions proposed by a handoff still require
+the confirmation dialog before anything is launched. Automatic orchestration does not apply to
+Remote AI mode.
+
 ## Permissions
 
 - `INTERNET`: optional model download, skill install, MCP, remote AI, and the local preview server.

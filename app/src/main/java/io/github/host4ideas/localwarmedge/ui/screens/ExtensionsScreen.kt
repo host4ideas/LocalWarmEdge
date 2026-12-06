@@ -89,6 +89,8 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
     val remoteEndpoint by viewModel.remoteEndpoint.collectAsStateWithLifecycle()
     val allowSubagents by viewModel.allowSubagents.collectAsStateWithLifecycle()
     val allowHandoff by viewModel.allowHandoff.collectAsStateWithLifecycle()
+    val autoSubagents by viewModel.autoSubagents.collectAsStateWithLifecycle()
+    val autoHandoff by viewModel.autoHandoff.collectAsStateWithLifecycle()
     val secondaryModelPath by viewModel.secondaryModelPath.collectAsStateWithLifecycle()
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
     val extensionBusy by viewModel.extensionBusy.collectAsStateWithLifecycle()
@@ -180,18 +182,36 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
         item {
             ExtensionCard {
                 SwitchRow(
-                    title = "Allow subagents",
+                    title = "Allow manual subagents",
                     body = "Run /parallel tasks on up to two local models at once.",
                     checked = allowSubagents,
                     testTag = "allow_subagents_switch",
                     onCheckedChange = viewModel::setAllowSubagents,
                 )
                 SwitchRow(
-                    title = "Allow model handoffs",
+                    title = "Automatic subagents",
+                    body = "The model may start parallel branches by itself when a prompt needs " +
+                        "independent work. Requires Allow manual subagents.",
+                    checked = autoSubagents,
+                    enabled = allowSubagents,
+                    testTag = "auto_subagents_switch",
+                    onCheckedChange = viewModel::setAutoSubagents,
+                )
+                SwitchRow(
+                    title = "Allow manual model handoffs",
                     body = "Let /handoff run a second local model, such as MobileActions-270M.",
                     checked = allowHandoff,
                     testTag = "allow_handoff_switch",
                     onCheckedChange = viewModel::setAllowHandoff,
+                )
+                SwitchRow(
+                    title = "Automatic model handoff",
+                    body = "The model may run the secondary model by itself for device actions " +
+                        "or specialized tasks. Device actions still need confirmation.",
+                    checked = autoHandoff,
+                    enabled = allowHandoff,
+                    testTag = "auto_handoff_switch",
+                    onCheckedChange = viewModel::setAutoHandoff,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -229,6 +249,13 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Commands: /parallel task one || task two · /handoff prompt · /mcp server tool JSON",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Automatic mode applies to normal on-device sends. Slash commands are always " +
+                        "available and manual device actions still require confirmation.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -530,6 +557,7 @@ private fun SwitchRow(
     body: String,
     checked: Boolean,
     testTag: String,
+    enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
@@ -537,7 +565,16 @@ private fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
             Text(
                 body,
                 style = MaterialTheme.typography.labelSmall,
@@ -547,6 +584,7 @@ private fun SwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            enabled = enabled,
             modifier = Modifier.testTag(testTag),
         )
     }

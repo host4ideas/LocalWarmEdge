@@ -699,7 +699,11 @@ private fun StreamingBubble(streaming: StreamingUi) {
                 WarmDot(WarmPhase.LOADING, size = 7.dp)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (streaming.started) "Streaming from RAM" else "Warming + prefilling KV cache",
+                    text = streaming.status ?: if (streaming.started) {
+                        "Streaming from RAM"
+                    } else {
+                        "Warming + prefilling KV cache"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium,
