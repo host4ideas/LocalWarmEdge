@@ -16,7 +16,12 @@
 package io.github.host4ideas.localwarmedge
 
 import android.content.Context
+import io.github.host4ideas.localwarmedge.core.ExtensionsStore
+import io.github.host4ideas.localwarmedge.core.LanWebServer
+import io.github.host4ideas.localwarmedge.core.McpClient
 import io.github.host4ideas.localwarmedge.core.ModelStorage
+import io.github.host4ideas.localwarmedge.core.RemoteChatClient
+import io.github.host4ideas.localwarmedge.core.SecondaryModelRunner
 import io.github.host4ideas.localwarmedge.core.SecureTokenStore
 import io.github.host4ideas.localwarmedge.core.SettingsRepository
 import io.github.host4ideas.localwarmedge.data.db.AppDatabase
@@ -40,6 +45,11 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(appContext)
     val secureTokenStore = SecureTokenStore(appContext)
     val modelStorage = ModelStorage(appContext)
+    val extensions = ExtensionsStore(appContext)
+    val secondaryRunner = SecondaryModelRunner(appContext)
+    val remoteClient = RemoteChatClient()
+    val mcpClient = McpClient()
+    val lanWebServer = LanWebServer(appContext)
 
     val database: AppDatabase by lazy { AppDatabase.build(appContext) }
     val preloadedChatRepository = PreloadedChatRepository(database.preloadedChatDao())

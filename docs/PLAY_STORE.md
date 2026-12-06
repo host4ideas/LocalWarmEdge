@@ -184,9 +184,9 @@ Keep the "models are not bundled" requirement in every language.
 
 #### Release notes
 
-Use the localized 2.0 “What’s new” copy in
-[`../store-assets/release-notes-2.0.md`](../store-assets/release-notes-2.0.md). Each block is under
-Play’s 500-character limit; paste the matching language when creating the release.
+Use the localized 3.0 "What's new" copy in
+[`../store-assets/release-notes-3.0.md`](../store-assets/release-notes-3.0.md). Each block is under
+Play's 500-character limit; paste the matching language when creating the release.
 
 ---
 
@@ -234,15 +234,24 @@ is not moderated by a server and is not suitable for young children.
 
 For the current code:
 
-- **Does your app collect or share any required user data types?** No.
-- Inference, prompts, chats, documents and embeddings remain on-device.
-- The optional Hugging Face token is sent only to Hugging Face, only when the user starts a download;
-  it is not sent to the developer and is not used for analytics.
-- The app has no account, advertising ID, crash reporter, or analytics SDK.
+- **Does your app collect or share any required user data types?** The developer does not collect
+  anything. All inference, prompts, chats, documents and embeddings remain on-device by default.
+- Optional features are user-initiated and send data only to destinations **the user configures**:
+  - Remote AI sends the prompt and active system prompt to the user's OpenAI-compatible endpoint.
+  - MCP sends tool arguments/results to the user's MCP server.
+  - Skill install fetches the registry/skill URL supplied by the user.
+  - The LAN preview server serves a user-selected folder, read-only, to the local network while the
+    user keeps it running.
+- The developer operates no proxy, account system, analytics, crash reporter or advertising ID.
+- The optional Hugging Face token is sent only to Hugging Face, only when the user starts a gated
+  download; remote-AI and MCP tokens are sent only to their matching endpoint.
 - Security practices: data is stored in app-private storage; Android backup is disabled.
 - Data deletion: users can clear app data or uninstall; there is no developer-held account data.
 
-If you later add any server, analytics or crash SDK, update Data safety **before** rollout.
+Re-check the Play data-safety questionnaire against the exact remote/MCP wording at upload time. If
+the form treats user-configured third-party transfers as "sharing", declare **App functionality** for
+user content and explain that the developer does not receive it and the endpoint is chosen by the
+user.
 
 ### Government / financial / health / news apps
 
@@ -273,14 +282,18 @@ This app uses two foreground service types. Prepare a short justification in the
 Manifest already includes the `android:foregroundServiceType` attributes and the
 `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` explanation. In Play Console → **App content → Foreground service
 permissions**, declare both and reference the same rationale. Do not claim the service is for
-“location”, “media playback”, or another unrelated type.
+"location", "media playback", or another unrelated type.
+
+The 3.0 LAN preview server runs **in-app only** while the Tools screen is open; it does not add a
+foreground service or a new FGS type. Stop sharing closes the socket immediately.
 
 ### Other permissions
 
 - `POST_NOTIFICATIONS`: keep-alive notification and Unload action.
 - `RECEIVE_BOOT_COMPLETED`: optional pre-warm toggle; no background inference while the toggle is off.
 - `WAKE_LOCK`: lets WorkManager finish local indexing.
-- `INTERNET`: optional model download only.
+- `INTERNET`: optional model downloads, skill installs, MCP, remote AI and the user-started LAN
+  preview server.
 - No `MANAGE_EXTERNAL_STORAGE`, no contacts/location/camera/microphone recording, no advertising ID.
 
 ### Advertising ID

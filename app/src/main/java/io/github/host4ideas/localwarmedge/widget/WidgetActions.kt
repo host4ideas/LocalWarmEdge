@@ -82,11 +82,13 @@ object WidgetUpdater {
         scope.launch {
             runCatching { AiControlWidget().updateAll(appContext) }
             runCatching { PreloadedChatDeckWidget().updateAll(appContext) }
+            runCatching { ChatTranscriptWidget().updateAll(appContext) }
         }
     }
 
     suspend fun updateAll(context: Context) {
         runCatching { AiControlWidget().updateAll(context.applicationContext) }
         runCatching { PreloadedChatDeckWidget().updateAll(context.applicationContext) }
+        runCatching { ChatTranscriptWidget().updateAll(context.applicationContext) }
     }
 }

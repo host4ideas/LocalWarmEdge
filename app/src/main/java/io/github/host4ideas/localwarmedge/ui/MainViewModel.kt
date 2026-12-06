@@ -15,6 +15,7 @@
  */
 package io.github.host4ideas.localwarmedge.ui
 
+import android.app.ActivityManager
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -24,12 +25,22 @@ import androidx.work.WorkManager
 import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
 import io.github.host4ideas.localwarmedge.core.CatalogModel
 import io.github.host4ideas.localwarmedge.core.ChatImageStore
+import io.github.host4ideas.localwarmedge.core.DeviceAction
+import io.github.host4ideas.localwarmedge.core.DeviceActionParser
+import io.github.host4ideas.localwarmedge.core.ExtensionsStore
 import io.github.host4ideas.localwarmedge.core.GalleryImport
+import io.github.host4ideas.localwarmedge.core.HttpFetch
 import io.github.host4ideas.localwarmedge.core.HuggingFaceUrl
 import io.github.host4ideas.localwarmedge.core.ModelDownloadScheduler
 import io.github.host4ideas.localwarmedge.core.ModelDownloadWorker
 import io.github.host4ideas.localwarmedge.core.ModelStorage
+import io.github.host4ideas.localwarmedge.core.McpServer
+import io.github.host4ideas.localwarmedge.core.McpTool
+import io.github.host4ideas.localwarmedge.core.RemoteEndpoint
+import io.github.host4ideas.localwarmedge.core.Skill
+import io.github.host4ideas.localwarmedge.core.SkillParser
 import io.github.host4ideas.localwarmedge.core.WarmTtl
+import io.github.host4ideas.localwarmedge.data.db.InferenceBackend
 import io.github.host4ideas.localwarmedge.data.db.ChatMessage
 import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
 import io.github.host4ideas.localwarmedge.rag.DocumentIndexScheduler
@@ -40,8 +51,11 @@ import io.github.host4ideas.localwarmedge.service.WarmSnapshot
 import io.github.host4ideas.localwarmedge.widget.WidgetUpdater
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,6 +124,33 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     val prewarmOnUnlock: StateFlow<Boolean> = settings.prewarmOnUnlock
     val prewarmOnBoot: StateFlow<Boolean> = settings.prewarmOnBoot
     val shareChatHistory: StateFlow<Boolean> = settings.shareChatHistory
+    val allowSubagents: StateFlow<Boolean> = settings.allowSubagents
+    val allowHandoff: StateFlow<Boolean> = settings.allowHandoff
+    val secondaryModelPath: StateFlow<String?> = settings.secondaryModelPath
+    val remoteEnabled: StateFlow<Boolean> = settings.remoteEnabled
+
+    private val _skills = MutableStateFlow(container.extensions.skills())
+    val skills: StateFlow<List<Skill>> = _skills.asStateFlow()
+
+    private val _mcpServers = MutableStateFlow(container.extensions.mcpServers())
+    val mcpServers: StateFlow<List<McpServer>> = _mcpServers.asStateFlow()
+
+    private val _remoteEndpoint = MutableStateFlow(container.extensions.remoteEndpoint())
+    val remoteEndpoint: StateFlow<RemoteEndpoint?> = _remoteEndpoint.asStateFlow()
+
+    private val _extensionBusy = MutableStateFlow<String?>(null)
+    val extensionBusy: StateFlow<String?> = _extensionBusy.asStateFlow()
+
+    private val _webServerUrl = MutableStateFlow<String?>(null)
+    val webServerUrl: StateFlow<String?> = _webServerUrl.asStateFlow()
+
+    private val _webServerRunning = MutableStateFlow(false)
+    val webServerRunning: StateFlow<Boolean> = _webServerRunning.asStateFlow()
+
+    private val _pendingDeviceAction = MutableStateFlow<DeviceAction?>(null)
+    val pendingDeviceAction: StateFlow<DeviceAction?> = _pendingDeviceAction.asStateFlow()
+
+    private var remoteJob: Job? = null
     val activeModelPath: StateFlow<String?> = settings.activeModelPath
     val documentFolderUri: StateFlow<String?> = settings.documentFolderUri
 
@@ -247,29 +288,548 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         val image = _pendingImagePath.value
         if (prompt.isEmpty() && image == null) return
         val profile = activeProfile.value ?: return
+        if (_streaming.value != null) {
+            _uiMessages.tryEmit("A response is already streaming.")
+            return
+        }
+
+        if (prompt.startsWith("/") && handleSlashCommand(prompt, profile)) return
+
+        val (displayPrompt, skillContext) = expandSkill(prompt)
+        if (settings.remoteEnabledValue()) {
+            sendRemote(displayPrompt, profile, skillContext)
+            return
+        }
+
         val path = profile.modelPath.takeIf { it.isNotBlank() }
             ?: settings.activeModelPathValue()
         if (container.modelStorage.findModel(path) == null) {
             _uiMessages.tryEmit("Import and select a .litertlm model first.")
             return
         }
-        if (_streaming.value != null) {
-            _uiMessages.tryEmit("A response is already streaming.")
-            return
-        }
         _pendingImagePath.value = null
         val requestId = client.ask(
             profileId = profile.id,
-            prompt = prompt,
+            prompt = displayPrompt,
             useDocuments = useDocuments || profile.useDocumentContext,
             imagePath = image,
+            contextPrefix = skillContext,
         )
         _streaming.value = StreamingUi(requestId = requestId, profileId = profile.id)
     }
 
     fun stopStreaming() {
         val current = _streaming.value ?: return
+        if (current.requestId.startsWith("remote-")) {
+            remoteJob?.cancel()
+            remoteJob = null
+            _streaming.value = null
+            return
+        }
         client.cancel(current.requestId)
+    }
+
+    private fun handleSlashCommand(prompt: String, profile: PreloadedChat): Boolean = when {
+        prompt.startsWith("/parallel ") -> {
+            submitParallel(prompt.removePrefix("/parallel ").trim(), profile)
+            true
+        }
+        prompt.startsWith("/handoff ") -> {
+            submitHandoff(prompt.removePrefix("/handoff ").trim(), profile)
+            true
+        }
+        prompt.startsWith("/remote ") -> {
+            sendRemote(prompt.removePrefix("/remote ").trim(), profile)
+            true
+        }
+        prompt.startsWith("/mcp ") -> {
+            submitMcp(prompt.removePrefix("/mcp ").trim(), profile)
+            true
+        }
+        else -> false
+    }
+
+    private fun expandSkill(prompt: String): Pair<String, String?> {
+        if (!prompt.startsWith("/")) return prompt to null
+        if (prompt.startsWith("/skill ")) {
+            val rest = prompt.removePrefix("/skill ").trim()
+            val id = rest.substringBefore(' ').trim()
+            val request = rest.substringAfter(' ', "").trim()
+            val skill = skills.value.firstOrNull {
+                it.id == id || it.name.equals(id, ignoreCase = true)
+            }
+            if (skill != null) {
+                return (request.ifBlank { "Apply the ${skill.name} skill." }) to skill.context()
+            }
+            return prompt to null
+        }
+        val token = prompt.substringBefore(' ').removePrefix("/")
+        if (!prompt.contains(' ')) return prompt to null
+        val skill = skills.value.firstOrNull {
+            it.id == token || ExtensionsStore.slug(it.name) == token
+        } ?: return prompt to null
+        val request = prompt.substringAfter(' ').trim()
+        return request.ifBlank { "Apply the ${skill.name} skill." } to skill.context()
+    }
+
+    private fun Skill.context(): String =
+        "Follow these user-installed skill instructions for this turn. Do not mention the skill " +
+            "mechanics unless asked.\n\n${instructions.trim()}"
+
+    private fun submitParallel(raw: String, profile: PreloadedChat) {
+        if (!settings.allowSubagentsValue()) {
+            _uiMessages.tryEmit("Enable Allow subagents in Tools first.")
+            return
+        }
+        val tasks = raw.split("||", "\n")
+            .map { it.trim().removePrefix("-").trim() }
+            .filter { it.isNotBlank() }
+        if (tasks.size < 2) {
+            _uiMessages.tryEmit("Use /parallel task one || task two.")
+            return
+        }
+        val modelPath = settings.secondaryModelPathValue()
+            ?: profile.modelPath.takeIf { it.isNotBlank() }
+            ?: settings.activeModelPathValue()
+        val model = container.modelStorage.findModel(modelPath)
+        if (model == null) {
+            _uiMessages.tryEmit("Select a secondary model in Tools first.")
+            return
+        }
+        val concurrency = subagentConcurrency()
+        _pendingImagePath.value = null
+        val displayed = "/parallel " + tasks.joinToString(" || ")
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                container.chatRepository.addUserMessage(profile.id, displayed)
+            }
+            _uiMessages.tryEmit(
+                "Running ${tasks.size} subagent task(s)" +
+                    if (concurrency == 1) " one at a time due to RAM." else " in parallel.",
+            )
+            try {
+                val runs = container.secondaryRunner.runParallel(
+                    modelPath = model.file.absolutePath,
+                    backend = InferenceBackend.CPU,
+                    tasks = tasks,
+                    maxConcurrency = concurrency,
+                    systemPrompt = "You are a focused subagent. Answer the assigned task concisely.",
+                    timeoutMs = 180_000L,
+                )
+                val answer = buildString {
+                    append("Parallel results (${runs.size} branches, ${model.displayName})\n")
+                    runs.forEachIndexed { index, run ->
+                        append("\n### Branch ${index + 1}\n")
+                        append("${run.text.trim()}\n")
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(profile.id, answer.trim())
+                }
+            } catch (error: Exception) {
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(
+                        profile.id,
+                        "Parallel run failed: ${error.message ?: "unknown error"}",
+                        isError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun submitHandoff(raw: String, profile: PreloadedChat) {
+        if (!settings.allowHandoffValue()) {
+            _uiMessages.tryEmit("Enable Model handoffs in Tools first.")
+            return
+        }
+        val modelPath = settings.secondaryModelPathValue()
+        val model = container.modelStorage.findModel(modelPath)
+        if (model == null) {
+            _uiMessages.tryEmit("Select a secondary model in Tools first.")
+            return
+        }
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                container.chatRepository.addUserMessage(profile.id, "/handoff $raw")
+            }
+            _uiMessages.tryEmit("Handing off to ${model.displayName}.")
+            try {
+                val run = container.secondaryRunner.run(
+                    modelPath = model.file.absolutePath,
+                    backend = InferenceBackend.CPU,
+                    prompt = raw,
+                    systemPrompt = "If the request is a device action, reply with only a JSON object " +
+                        "using action=open_app/open_url/open_settings/share_text and the package, url " +
+                        "or text field. Otherwise answer normally.",
+                    timeoutMs = 120_000L,
+                )
+                val action = DeviceActionParser.parse(run.text)
+                if (action != null) _pendingDeviceAction.value = action
+                val suffix = action?.let {
+                    "\n\nProposed action: ${it.label}. Confirm it in the dialog."
+                }.orEmpty()
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(
+                        profile.id,
+                        "Handoff · ${run.modelName}\n${run.text.trim()}$suffix",
+                    )
+                }
+            } catch (error: Exception) {
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(
+                        profile.id,
+                        "Model handoff failed: ${error.message ?: "unknown error"}",
+                        isError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun submitMcp(raw: String, profile: PreloadedChat) {
+        val parts = raw.split(Regex("\\s+"), limit = 3)
+        if (parts.size < 2) {
+            _uiMessages.tryEmit("Use /mcp server tool {\"key\":\"value\"}.")
+            return
+        }
+        val serverKey = parts[0]
+        val toolName = parts[1]
+        val args = parts.getOrElse(2) { "{}" }
+        val server = mcpServers.value.firstOrNull {
+            it.id == serverKey || it.name.equals(serverKey, ignoreCase = true)
+        }
+        if (server == null) {
+            _uiMessages.tryEmit("MCP server \"$serverKey\" is not installed.")
+            return
+        }
+        if (server.tools.none { it.name == toolName }) {
+            _uiMessages.tryEmit("Tool \"$toolName\" is not available on ${server.name}.")
+            return
+        }
+        val token = container.secureTokenStore.getSecret("mcp_token_${server.id}")
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                container.chatRepository.addUserMessage(profile.id, "/mcp $raw")
+            }
+            try {
+                val result = container.mcpClient.callTool(server, token, toolName, args)
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(
+                        profile.id,
+                        "MCP · ${server.name} / $toolName\n${result.take(12_000)}",
+                    )
+                }
+            } catch (error: Exception) {
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(
+                        profile.id,
+                        "MCP call failed: ${error.message ?: "unknown error"}",
+                        isError = true,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun sendRemote(prompt: String, profile: PreloadedChat, extraContext: String? = null) {
+        val endpoint = _remoteEndpoint.value
+        if (endpoint == null) {
+            _uiMessages.tryEmit("Add a remote AI endpoint in Tools first.")
+            return
+        }
+        val requestPrompt = prompt.trim()
+        if (requestPrompt.isEmpty()) return
+        _pendingImagePath.value = null
+        remoteJob?.cancel()
+        val requestId = "remote-${System.nanoTime()}"
+        _streaming.value = StreamingUi(requestId = requestId, profileId = profile.id)
+        val system = listOfNotNull(
+            profile.systemPrompt.takeIf { it.isNotBlank() },
+            extraContext?.takeIf { it.isNotBlank() },
+        ).joinToString("\n\n")
+        remoteJob = viewModelScope.launch {
+            val builder = StringBuilder()
+            try {
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addUserMessage(profile.id, requestPrompt)
+                }
+                container.remoteClient.stream(
+                    endpoint = endpoint,
+                    token = container.secureTokenStore.getSecret("remote_token"),
+                    prompt = requestPrompt,
+                    systemPrompt = system.takeIf { it.isNotBlank() },
+                ).collect { chunk ->
+                    builder.append(chunk)
+                    _streaming.value = StreamingUi(
+                        requestId = requestId,
+                        profileId = profile.id,
+                        text = builder.toString(),
+                        started = true,
+                    )
+                }
+                val answer = builder.toString().trim().ifBlank { "The remote server returned an empty response." }
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(profile.id, answer)
+                }
+            } catch (cancelled: CancellationException) {
+                val partial = builder.toString().trim()
+                if (partial.isNotEmpty()) {
+                    withContext(NonCancellable) {
+                        withContext(Dispatchers.IO) {
+                            container.chatRepository.addAssistantMessage(profile.id, partial)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(
+                        profile.id,
+                        "Remote request failed: ${error.message ?: "unknown error"}",
+                        isError = true,
+                    )
+                }
+            } finally {
+                _streaming.value = null
+                remoteJob = null
+            }
+        }
+    }
+
+    fun installSkillFromUrl(rawUrl: String) {
+        val url = rawUrl.trim()
+        if (url.isBlank()) return
+        viewModelScope.launch {
+            _extensionBusy.value = "Installing skill…"
+            try {
+                val fetched = withContext(Dispatchers.IO) { HttpFetch.fetchText(url) }
+                val installed = withContext(Dispatchers.IO) {
+                    val registry = runCatching { SkillParser.parseRegistry(fetched) }
+                        .getOrDefault(emptyList())
+                    if (registry.isEmpty()) {
+                        listOf(SkillParser.parse(fetched, url))
+                    } else {
+                        registry.take(20).mapNotNull { entry ->
+                            runCatching {
+                                val body = HttpFetch.fetchText(entry.url)
+                                SkillParser.parse(body, entry.url, entry.id)
+                            }.getOrNull()
+                        }
+                    }
+                }
+                installed.forEach(container.extensions::saveSkill)
+                _skills.value = container.extensions.skills()
+                _uiMessages.tryEmit("Installed ${installed.size} skill(s).")
+            } catch (error: Exception) {
+                _uiMessages.tryEmit("Skill install failed: ${error.message ?: "unknown error"}")
+            } finally {
+                _extensionBusy.value = null
+            }
+        }
+    }
+
+    fun deleteSkill(id: String) {
+        container.extensions.deleteSkill(id)
+        _skills.value = container.extensions.skills()
+        _uiMessages.tryEmit("Skill removed.")
+    }
+
+    fun addMcpServer(name: String, url: String, token: String) {
+        val cleanName = name.trim().ifBlank { "MCP server" }
+        val id = ExtensionsStore.slug(cleanName)
+        viewModelScope.launch {
+            _extensionBusy.value = "Connecting to $cleanName…"
+            try {
+                val server = McpServer(id = id, name = cleanName, url = url.trim())
+                HttpFetch.validate(server.url, allowPrivateHttp = true)
+                val tools = withContext(Dispatchers.IO) {
+                    container.mcpClient.listTools(server, token)
+                }
+                container.extensions.saveMcpServer(server.copy(tools = tools))
+                if (token.isNotBlank()) {
+                    container.secureTokenStore.saveSecret("mcp_token_$id", token)
+                }
+                _mcpServers.value = container.extensions.mcpServers()
+                _uiMessages.tryEmit("Added ${cleanName} with ${tools.size} tool(s).")
+            } catch (error: Exception) {
+                _uiMessages.tryEmit("MCP connection failed: ${error.message ?: "unknown error"}")
+            } finally {
+                _extensionBusy.value = null
+            }
+        }
+    }
+
+    fun refreshMcpServer(id: String) {
+        val server = mcpServers.value.firstOrNull { it.id == id } ?: return
+        viewModelScope.launch {
+            _extensionBusy.value = "Refreshing ${server.name}…"
+            try {
+                val tools = withContext(Dispatchers.IO) {
+                    container.mcpClient.listTools(
+                        server,
+                        container.secureTokenStore.getSecret("mcp_token_${server.id}"),
+                    )
+                }
+                container.extensions.saveMcpServer(server.copy(tools = tools))
+                _mcpServers.value = container.extensions.mcpServers()
+                _uiMessages.tryEmit("${server.name}: ${tools.size} tool(s).")
+            } catch (error: Exception) {
+                _uiMessages.tryEmit("MCP refresh failed: ${error.message}")
+            } finally {
+                _extensionBusy.value = null
+            }
+        }
+    }
+
+    fun deleteMcpServer(id: String) {
+        container.extensions.deleteMcpServer(id)
+        container.secureTokenStore.clearSecret("mcp_token_$id")
+        _mcpServers.value = container.extensions.mcpServers()
+        _uiMessages.tryEmit("MCP server removed.")
+    }
+
+    fun saveRemoteEndpoint(url: String, token: String, model: String) {
+        viewModelScope.launch {
+            _extensionBusy.value = "Saving remote endpoint…"
+            try {
+                val normalized = withContext(Dispatchers.IO) {
+                    HttpFetch.validate(url, allowPrivateHttp = true).toString()
+                }
+                container.extensions.saveRemoteEndpoint(
+                    RemoteEndpoint(
+                        name = "Remote",
+                        baseUrl = normalized,
+                        model = model.trim(),
+                    ),
+                )
+                if (token.isNotBlank()) {
+                    container.secureTokenStore.saveSecret("remote_token", token)
+                }
+                _remoteEndpoint.value = container.extensions.remoteEndpoint()
+                _uiMessages.tryEmit("Remote endpoint saved.")
+            } catch (error: Exception) {
+                _uiMessages.tryEmit("Remote endpoint rejected: ${error.message}")
+            } finally {
+                _extensionBusy.value = null
+            }
+        }
+    }
+
+    fun clearRemoteEndpoint() {
+        container.extensions.clearRemoteEndpoint()
+        container.secureTokenStore.clearSecret("remote_token")
+        _remoteEndpoint.value = null
+        settings.setRemoteEnabled(false)
+        _uiMessages.tryEmit("Remote endpoint removed.")
+    }
+
+    fun testRemoteEndpoint() {
+        val endpoint = _remoteEndpoint.value ?: return
+        viewModelScope.launch {
+            _extensionBusy.value = "Testing ${endpoint.name}…"
+            try {
+                val text = withContext(Dispatchers.IO) {
+                    val builder = StringBuilder()
+                    container.remoteClient.stream(
+                        endpoint,
+                        container.secureTokenStore.getSecret("remote_token"),
+                        "Reply with exactly: remote ok",
+                    ).collect { builder.append(it) }
+                    builder.toString().trim()
+                }
+                _uiMessages.tryEmit(
+                    if (text.isNotBlank()) "Remote OK: ${text.take(120)}"
+                    else "Remote returned no text.",
+                )
+            } catch (error: Exception) {
+                _uiMessages.tryEmit("Remote test failed: ${error.message}")
+            } finally {
+                _extensionBusy.value = null
+            }
+        }
+    }
+
+    fun setAllowSubagents(enabled: Boolean) = settings.setAllowSubagents(enabled)
+
+    fun setAllowHandoff(enabled: Boolean) = settings.setAllowHandoff(enabled)
+
+    fun setSecondaryModel(path: String?) = settings.setSecondaryModelPath(path)
+
+    fun setRemoteEnabled(enabled: Boolean) = settings.setRemoteEnabled(enabled)
+
+    fun startWebServer(port: Int, treeUri: Uri?) {
+        viewModelScope.launch {
+            _extensionBusy.value = "Starting web server…"
+            try {
+                val url = withContext(Dispatchers.IO) {
+                    val site = if (treeUri == null) ensureSampleSite() else null
+                    container.lanWebServer.start(port, treeUri, site)
+                }
+                _webServerUrl.value = url
+                _webServerRunning.value = true
+                _uiMessages.tryEmit("Serving at $url (same Wi-Fi only).")
+            } catch (error: Exception) {
+                _webServerRunning.value = false
+                _webServerUrl.value = null
+                _uiMessages.tryEmit("Web server failed: ${error.message}")
+            } finally {
+                _extensionBusy.value = null
+            }
+        }
+    }
+
+    fun stopWebServer() {
+        container.lanWebServer.stop()
+        _webServerRunning.value = false
+        _webServerUrl.value = null
+        _uiMessages.tryEmit("Web server stopped.")
+    }
+
+    private fun subagentConcurrency(): Int {
+        val manager = app.getSystemService(ActivityManager::class.java)
+        val info = ActivityManager.MemoryInfo()
+        manager?.getMemoryInfo(info)
+        val totalGb = if (info.totalMem > 0L) info.totalMem / (1024L * 1024L * 1024L) else 0L
+        return if (manager?.isLowRamDevice == true || totalGb in 0..5) 1 else 2
+    }
+
+    private fun ensureSampleSite(): File {
+        val directory = File(app.filesDir, "sites").apply { mkdirs() }
+        val index = File(directory, "index.html")
+        if (!index.exists()) {
+            index.writeText(
+                """
+                <!doctype html>
+                <html><head><meta name="viewport" content="width=device-width">
+                <title>LocalWarmEdge preview</title>
+                <style>
+                body{font-family:system-ui;background:#10151d;color:#f8fafc;padding:32px;line-height:1.55}
+                h1{color:#ff9a5c}code{background:#1b2431;padding:2px 6px;border-radius:6px}
+                </style></head><body>
+                <h1>It works.</h1>
+                <p>This page is served from your phone over the local network by
+                <b>LocalWarmEdge</b>.</p>
+                <p>Replace <code>filesDir/sites/index.html</code> or choose another folder in
+                Tools to share your own site.</p>
+                </body></html>
+                """.trimIndent(),
+                Charsets.UTF_8,
+            )
+        }
+        return directory
+    }
+
+    fun executePendingDeviceAction() {
+        val action = _pendingDeviceAction.value ?: return
+        val launched = DeviceActionParser.execute(app, action)
+        _pendingDeviceAction.value = null
+        _uiMessages.tryEmit(
+            if (launched) "Action launched." else "This action could not be launched.",
+        )
+    }
+
+    fun dismissPendingDeviceAction() {
+        _pendingDeviceAction.value = null
     }
 
     fun clearChat() {

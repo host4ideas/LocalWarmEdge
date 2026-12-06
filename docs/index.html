@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LocalWarmEdge — Warm on-device AI for Android</title>
-  <meta name="description" content="An open-source Android app that keeps LiteRT-LM models hot in RAM, prefills the KV cache and opens a streaming chat from a home-screen widget. Zero telemetry." />
+  <meta name="description" content="An open-source Android app that keeps LiteRT-LM models hot in RAM, prefills the KV cache and opens a streaming chat from a home-screen widget. Subagents, skills, MCP, remote AI and LAN preview. Zero telemetry." />
   <meta name="theme-color" content="#0b0f15" />
   <meta property="og:title" content="LocalWarmEdge — Cold starts are for coffee" />
   <meta property="og:description" content="Warm-cache, on-device AI with Glance widgets and local document RAG. Apache-2.0." />
@@ -144,7 +144,12 @@
           <article class="feature reveal">
             <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h8v7H3V4Zm10 0h8v4h-8V4ZM3 13h8v7H3v-7Zm10-3h8v10h-8V10Z"/></svg></div>
             <h3>Glance widgets</h3>
-            <p>A 4×1 Quick AI Bar with a live status dot and a 4×2 Preloaded Chat Deck. Widget taps open a translucent overlay, not the full app.</p>
+            <p>A 4×1 Quick AI Bar, a 4×2 Preloaded Chat Deck and a resizable chat transcript. Widget taps open a translucent overlay, not the full app.</p>
+          </article>
+          <article class="feature reveal">
+            <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 6v5c0 5 3.4 8.8 8 11 4.6-2.2 8-6 8-11V6l-8-4Zm-1 5h2v4h3v2h-5V7Zm-2 9h6v2H9v-2Z"/></svg></div>
+            <h3>Tools &amp; orchestration</h3>
+            <p>Run <code>/parallel</code> subagents, hand off to a second local model, install skills from any HTTPS registry, connect MCP servers, use remote AI or preview a site on your LAN.</p>
           </article>
           <article class="feature reveal">
             <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM9 12h7v2H9v-2Zm0 4h7v2H9v-2Z"/></svg></div>
@@ -154,7 +159,7 @@
           <article class="feature reveal">
             <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v6c0 5.2 3.8 9 9 10 5.2-1 9-4.8 9-10V6l-9-4Zm0 4.2 5 2.2V12c0 3.4-2.1 6-5 7-2.9-1-5-3.6-5-7V8.4l5-2.2Z"/></svg></div>
             <h3>Zero telemetry</h3>
-            <p>No analytics, crash SDK, ads or accounts. Chat history, prompts and document text never leave the device. Network is only for a download you start.</p>
+            <p>No analytics, crash SDK, ads or accounts. Remote AI, MCP, skills and LAN sharing are off by default and send data only to endpoints you configure.</p>
           </article>
           <article class="feature reveal">
             <div class="icon-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v4H7V2ZM5 8h14v14H5V8Zm4 4h6v2H9v-2Zm0 4h6v2H9v-2Z"/></svg></div>
@@ -287,8 +292,8 @@ engine.createConversation(conversationConfig)</code></pre>
         <div class="privacy-points reveal">
           <div><b>On-device only</b><span>Inference, RAG, chat history and widget state stay in app-private storage.</span></div>
           <div><b>Backup off</b><span><code>allowBackup=false</code>. Models, chats and documents never go to cloud backup.</span></div>
-          <div><b>Token, encrypted</b><span>An optional Hugging Face token lives in EncryptedSharedPreferences backed by the Android Keystore.</span></div>
-          <div><b>Network, opt-in</b><span>The only request is a model download you explicitly start. No hidden calls, no analytics SDK.</span></div>
+          <div><b>Tokens, encrypted</b><span>Hugging Face, remote-AI and MCP tokens live in EncryptedSharedPreferences backed by the Android Keystore.</span></div>
+          <div><b>Network, opt-in</b><span>Downloads, skills, MCP, remote AI and LAN preview start only when you trigger them. No hidden calls, no analytics SDK.</span></div>
         </div>
       </div>
     </section>

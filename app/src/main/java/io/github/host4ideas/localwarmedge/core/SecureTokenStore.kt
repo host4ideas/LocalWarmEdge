@@ -71,6 +71,28 @@ class SecureTokenStore(context: Context) {
         prefs?.edit()?.remove(KEY_HF_TOKEN)?.apply()
     }
 
+    /**
+     * Generic encrypted secret slots for user-configured remote AI endpoints and MCP servers.
+     * Keys are internal identifiers, never user-visible secrets.
+     */
+    fun getSecret(key: String): String? {
+        val value = prefs?.getString(key, null)?.trim()
+        return value?.takeIf { it.isNotEmpty() }
+    }
+
+    fun saveSecret(key: String, value: String) {
+        val trimmed = value.trim()
+        if (trimmed.isEmpty()) {
+            clearSecret(key)
+            return
+        }
+        prefs?.edit()?.putString(key, trimmed)?.apply()
+    }
+
+    fun clearSecret(key: String) {
+        prefs?.edit()?.remove(key)?.apply()
+    }
+
     private companion object {
         const val TAG = "SecureTokenStore"
         const val PREFS_NAME = "localwarmedge_secrets"

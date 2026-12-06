@@ -84,6 +84,7 @@ class WarmServiceClient(context: Context) {
                     request.prompt,
                     request.useDocuments,
                     request.imagePath,
+                    request.contextPrefix,
                 )
             }
         }
@@ -137,15 +138,16 @@ class WarmServiceClient(context: Context) {
         prompt: String,
         useDocuments: Boolean,
         imagePath: String? = null,
+        contextPrefix: String? = null,
     ): String {
         val requestId = UUID.randomUUID().toString()
         // This both ensures a foreground service exists and starts loading the right model.
         AiWarmService.requestPrewarm(appContext, profileId)
         val local = binder
         if (local == null) {
-            pendingAsks += PendingAsk(requestId, profileId, prompt, useDocuments, imagePath)
+            pendingAsks += PendingAsk(requestId, profileId, prompt, useDocuments, imagePath, contextPrefix)
         } else {
-            local.ask(requestId, profileId, prompt, useDocuments, imagePath)
+            local.ask(requestId, profileId, prompt, useDocuments, imagePath, contextPrefix)
         }
         return requestId
     }
@@ -181,6 +183,7 @@ class WarmServiceClient(context: Context) {
         val prompt: String,
         val useDocuments: Boolean,
         val imagePath: String?,
+        val contextPrefix: String?,
     )
 
     private companion object {

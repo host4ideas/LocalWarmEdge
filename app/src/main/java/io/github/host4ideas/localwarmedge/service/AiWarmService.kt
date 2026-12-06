@@ -301,6 +301,7 @@ class AiWarmService : Service() {
         prompt: String,
         useDocuments: Boolean,
         imagePath: String?,
+        contextPrefix: String? = null,
     ): Boolean {
         if (activeRequestId != null) {
             _events.tryEmit(
@@ -321,7 +322,7 @@ class AiWarmService : Service() {
             ),
         )
         requestJob = serviceScope.launch {
-            executeRequest(requestId, profileId, prompt, useDocuments, imagePath)
+            executeRequest(requestId, profileId, prompt, useDocuments, imagePath, contextPrefix)
         }
         return true
     }
@@ -332,6 +333,7 @@ class AiWarmService : Service() {
         prompt: String,
         useDocuments: Boolean,
         requestedImagePath: String?,
+        contextPrefix: String? = null,
     ) {
         val fullText = StringBuilder()
         val thinkingText = StringBuilder()
@@ -366,7 +368,15 @@ class AiWarmService : Service() {
             } else {
                 null
             }
-            val promptForModel = rag?.text ?: prompt
+            val promptForModel = if (contextPrefix.isNullOrBlank()) {
+            rag?.text ?: prompt
+        } else {
+            buildString {
+                append(contextPrefix.trim())
+                append("\n\nUser request:\n")
+                append(rag?.text ?: prompt)
+            }
+        }
 
             _events.emit(
                 WarmEvent.Started(
@@ -619,7 +629,8 @@ class AiWarmService : Service() {
             prompt: String,
             useDocuments: Boolean,
             imagePath: String?,
-        ): Boolean = startRequest(requestId, profileId, prompt, useDocuments, imagePath)
+            contextPrefix: String? = null,
+        ): Boolean = startRequest(requestId, profileId, prompt, useDocuments, imagePath, contextPrefix)
 
         fun cancel(requestId: String) = cancelRequest(requestId)
 

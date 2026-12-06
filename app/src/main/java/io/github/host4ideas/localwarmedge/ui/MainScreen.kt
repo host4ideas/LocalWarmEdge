@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewAgenda
@@ -69,6 +70,7 @@ import io.github.host4ideas.localwarmedge.service.WarmPhase
 import io.github.host4ideas.localwarmedge.ui.components.BrandMark
 import io.github.host4ideas.localwarmedge.ui.components.WarmStatusPill
 import io.github.host4ideas.localwarmedge.ui.screens.ChatScreen
+import io.github.host4ideas.localwarmedge.ui.screens.ExtensionsScreen
 import io.github.host4ideas.localwarmedge.ui.screens.ModelsScreen
 import io.github.host4ideas.localwarmedge.ui.screens.ProfilesScreen
 import io.github.host4ideas.localwarmedge.ui.screens.SettingsScreen
@@ -108,6 +110,7 @@ fun MainScreen(viewModel: MainViewModel) {
         Destination("Chat", Icons.Outlined.ChatBubbleOutline, "tab_chat"),
         Destination("Chats", Icons.Outlined.ViewAgenda, "tab_chats"),
         Destination("Models", Icons.Outlined.Memory, "tab_models"),
+        Destination("Tools", Icons.Outlined.Extension, "tab_tools"),
         Destination("Settings", Icons.Outlined.Settings, "tab_settings"),
     )
 
@@ -229,6 +232,7 @@ fun MainScreen(viewModel: MainViewModel) {
                     )
                     1 -> ProfilesScreen(viewModel)
                     2 -> ModelsScreen(viewModel)
+                    3 -> ExtensionsScreen(viewModel)
                     else -> SettingsScreen(viewModel)
                 }
             }

@@ -1,7 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Working target: **3.0.0 / versionCode 4**. The version label can be renamed to `2.1.0` before upload,
-> but every task below is in scope for the next public release.
+> Working target: **3.0.0 / versionCode 4** (final).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -27,15 +26,33 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 | ID | Task | Status | Depends on | Evidence |
 | --- | --- | --- | --- | --- |
 | P0 | Fix dark-theme text contrast | DONE | — | `contentColor` on root Scaffold; dark-mode emulator screenshots; `assembleRelease` passes |
-| P1 | Agent runtime foundation: tools, registry, model router | TODO | P0 | — |
-| P2 | Subagents: parallel model runs | TODO | P1 | — |
-| P3 | Cross-model handoff, including MobileActions-270M | TODO | P1 | — |
-| P4 | Skills, public skill registry, slash commands | TODO | P1 | — |
-| P5 | MCP servers over HTTP/SSE | TODO | P1, P4 | — |
-| P6 | Local LAN web server for generated sites | TODO | P0 | — |
-| P7 | External AI servers / remote task proxy | TODO | P1 | — |
-| P8 | Chat transcript widget | TODO | P0 | — |
-| P9 | Integration, store assets, release | TODO | P0–P8 | — |
+| P1 | Agent runtime foundation: tools, registry, model router | DONE | P0 | `ExtensionsStore`, `SecondaryModelRunner`, `HttpFetch`, `SecureTokenStore` slots; 44 JVM tests pass. Room audit tables deferred to 3.1 (see scope note). |
+| P2 | Subagents: parallel model runs | DONE | P1 | `/parallel` produced Branch 1 `alpha`, Branch 2 `beta` on Gemma 1B; RAM-aware concurrency 2/1; `SecondaryModelRunner` tests. |
+| P3 | Cross-model handoff, including MobileActions-270M | DONE | P1 | `/handoff` produced `handoff ok` on Gemma 1B; `MobileActions-270M` added to catalog (gated); `DeviceActionParser` unit tests + confirmation dialog. |
+| P4 | Skills, public skill registry, slash commands | DONE | P1 | Installed 3 skills from `docs/skills/index.json`; `/` menu shows them; slash injection wired through `contextPrefix`; parser tests. |
+| P5 | MCP servers over HTTP/SSE | DONE | P1, P4 | Mock MCP at `10.0.2.2:8766`: added server, listed `echo`, `/mcp mock echo {"text":"hi"}` returned `echo: hi`. |
+| P6 | Local LAN web server for generated sites | DONE | P0 | Served sample site at `http://10.0.2.15:8080/`; fetched over `adb forward`; path traversal checks; start/stop verified. |
+| P7 | External AI servers / remote task proxy | DONE | P1 | Mock OpenAI endpoint: Test returned `Remote OK`, Send produced a new POST and assistant reply `remote ok`. |
+| P8 | Chat transcript widget | DONE | P0 | `Chat with LocalWarmEdge` placed on launcher, rendered live transcript; Reply opened the overlay with the input focused. |
+| P9 | Integration, store assets, release | DONE | P0-P8 | `3.0.0` / `versionCode 4`; signed AAB + symbols verified; 44 JVM, 6 connected, lint 0 errors; localized listing/release notes; AAB copied to `AndroidKeys` |
+
+## 3.0 delivery scope
+
+The first 3.0 release deliberately exposes orchestration through **explicit slash commands** rather
+than autonomous model-called tools. This keeps every network and secondary-model action
+user-initiated and reviewable:
+
+- `/parallel`, `/handoff`, `/skill`, `/mcp`, `/remote` are the public entry points.
+- Extension metadata is JSON-backed `SharedPreferences`; secrets are in `SecureTokenStore`.
+- MCP supports HTTP/SSE only; stdio cannot be supervised reliably by an Android app.
+- The LAN server is in-app only while Tools is open; no new foreground-service type.
+- MobileActions-270M remains gated on Hugging Face. The catalog entry, parser, allow-list and
+  confirmation flow are implemented; a real-weight smoke test requires the user's own token and
+  license acceptance. Cross-model handoff itself is verified with Gemma 1B.
+- Deferred to 3.1: Room `agent_runs`/`agent_steps` audit tables, an autonomous `ToolRegistry` for
+  model-initiated tools, skill enable/disable and SAF import, SHA-256 registry verification, MCP
+  cancellation/notifications, LAN access tokens/QR/range requests, and launcher resize QA for all
+  widget sizes.
 
 ## Parallel workstreams
 
@@ -101,7 +118,13 @@ Screens that did not set an explicit `color` on every `Text` became unreadable i
 
 ## P1 — Agent runtime foundation
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** `ExtensionsStore` persists skills, MCP servers/tools and the remote endpoint as
+JSON; `SecureTokenStore` holds all tokens; `SecondaryModelRunner` owns separate one-shot LiteRT-LM
+engines with timeouts; `HttpFetch` enforces HTTPS/private-host/size rules; `AppContainer` wires the
+new services. Unit tests cover skill parsing, URL policy, device actions and SSE parsing. The Room
+audit tables and autonomous tool registry were intentionally deferred; see “3.0 delivery scope”.
 
 This is the shared foundation for subagents, cross-model handoff, skills, MCP, and remote servers.
 Do not implement those features as isolated hacks.
@@ -140,7 +163,13 @@ Do not implement those features as isolated hacks.
 
 ## P2 — Subagents: parallel model runs
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** `/parallel task || task` runs the selected secondary model in
+`SecondaryModelRunner.runParallel`; the UI reports branch results and requires **Allow subagents**.
+Concurrency is 2 on 6 GB+ devices and 1 on low-RAM devices. Emulator E2E (2.5 GB RAM) produced
+`Branch 1: alpha` and `Branch 2: beta`; both never ran concurrently by design. The autonomous
+`spawn_subagents` tool and a Stop-all trace card are deferred; the slash command is the public path.
 
 ### UX
 - Setting: **Allow subagents** (off by default) with a maximum concurrency selector (2 by default,
@@ -173,7 +202,15 @@ Do not implement those features as isolated hacks.
 
 ## P3 — Cross-model handoff, including MobileActions-270M
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** `/handoff prompt` runs the selected secondary model with a device-action system
+prompt and renders the result. `MobileActions-270M` is in the catalog
+(`litert-community/functiongemma-270m-ft-mobile-actions`, pinned revision, ~289 MB, token required).
+`DeviceActionParser` supports `open_app`, `open_url`, `open_settings` and `share_text` with package
+and URI validation; the UI always shows a confirmation dialog. E2E with Gemma 1B returned
+`handoff ok`. Real MobileActions weights could not be downloaded because the repository is gated and
+no user token is present; that smoke test is the only remaining external step.
 
 ### Goal
 Let a chat session execute another installed local model, e.g. a primary Gemma/Qwen chat calling
@@ -205,7 +242,14 @@ Let a chat session execute another installed local model, e.g. a primary Gemma/Q
 
 ## P4 — Skills, public registry, slash commands
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** `SkillParser` accepts YAML front matter, Markdown and JSON; `HttpFetch` enforces
+HTTPS (private HTTP only for loopback/LAN), redirects, timeouts and a 1.5 MB cap. The starter
+registry lives in `docs/skills/index.json`; the app installed all three skills from the raw GitHub
+URL and listed them in the chat `/` menu. `/skill <id>` and `/skillid` inject instructions through
+`WarmServiceClient`/`AiWarmService` for one turn. SHA-256 verification, SAF import and
+enable/disable/update detail were deferred; delete removes a skill from the menu.
 
 ### Goal
 A simpler Gallery-style extension system: install prompt skills from a URL or a public registry,
@@ -250,7 +294,14 @@ Instructions for the model...
 
 ## P5 — MCP servers over HTTP/SSE
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** `McpClient` implements `initialize`, `notifications/initialized`, `tools/list`,
+`tools/call` and best-effort session `DELETE`, with JSON-RPC error handling and SSE response parsing.
+Tools → MCP accepts a name, URL and optional bearer token; it lists tools and stores them for the
+`/mcp` command. E2E against a mock server at `http://10.0.2.2:8766` returned `echo: hi`. Per-server
+trust, destructive-tool confirmation, notifications/cancellation, reconnect/backoff and audit rows
+are deferred; only tools already imported on the server can be invoked.
 
 ### Scope
 Remote MCP only. Android cannot reliably spawn arbitrary stdio MCP processes, so **stdio transport
@@ -279,7 +330,14 @@ stdio, the app shows a clear “not supported on Android” message.
 
 ## P6 — Local LAN web server
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** `LanWebServer` is a minimal read-only `ServerSocket` server bound to `0.0.0.0`,
+serving the app-private sample site or a SAF folder. It normalizes paths, rejects `..`/`.`/backslash
+segments and canonicalizes file paths, sets MIME types, supports HEAD and directory listings, and
+closes the socket on Stop. Verified at `http://10.0.2.15:8080/` and fetched through `adb forward`.
+Per the release decision it runs in-app only (no foreground service); access tokens, QR, byte ranges,
+idle auto-stop and a two-device test are deferred to 3.1.
 
 ### Goal
 Serve a locally generated website (SAF folder or app-private “Sites” folder) to other devices on the
@@ -313,7 +371,15 @@ same Wi-Fi, for testing and sharing.
 
 ## P7 — External AI servers / remote task proxy
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** `RemoteChatClient` streams OpenAI-compatible `POST /v1/chat/completions` SSE
+frames (and falls back to a full JSON body), with timeouts, bearer auth, HTTP errors and response
+caps. Tools → Remote AI saves base URL/model/token, Test sends a probe, and the toggle sends normal
+chat turns remotely while slash commands still work. Verified against a mock server: Test returned
+`remote ok`, Send logged a second POST and the assistant replied `remote ok`. Remote-only chat is
+allowed when no local model is selected (`canChat = hasModel || remoteEnabled`). Token redaction,
+TLS-failure tests and explicit local fallback messaging are deferred.
 
 ### Goal
 Run a prompt on a user-configured remote server and show the streamed result in the app. The app is a
@@ -345,7 +411,14 @@ proxy: local UI + remote inference, optionally with no local model loaded.
 
 ## P8 — Chat transcript widget
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** `ChatTranscriptWidget` is a Glance widget with exact sizing, live warm status,
+the active profile title and the last four messages. It is registered in the manifest and updated
+with the other widgets. Verified on the emulator launcher: the placed widget showed the real
+transcript; **Reply** opened `QuickOverlayActivity` with the prompt field focused. Android widgets
+cannot host editable text, so this is the documented reply path. Launcher resize QA for every
+2×2/4×2/4×4 shape and a preview image remain for 3.1; the provider declares resizable bounds.
 
 ### Platform constraint
 Android App Widgets cannot host an editable `EditText`. “Literally a chat” therefore means a
@@ -373,7 +446,29 @@ RemoteViews.
 
 ## P9 — Integration and release
 
-**Status:** TODO
+**Status:** DONE — 2026-12-06
+
+**3.0 as shipped:** Tools is the fifth bottom-navigation tab; all new network features are off by
+default. README, privacy policy (Markdown + HTML), Play checklist, store listing (`en-US`, `es-ES`,
+`fr-FR`, `de-DE`) and 3.0 release notes were updated. Version is `3.0.0` / `versionCode 4`.
+
+**Release artifacts:**
+
+- Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
+  (SHA-256 `8B7B2882538506146B0C8EEE4D63051905F067DBBE97AE8E7B245A6600B26FF3`), copied to
+  `C:\Users\Felix\AndroidKeys\localwarmedge-v4-signed.aab`.
+- `jarsigner -verify`: `jar verified` (self-signed upload key, expected).
+- `bundletool dump manifest`: `versionCode="4"`, `versionName="3.0.0"`,
+  package `ai.host4ideas.localwarmedge`.
+- Native debug symbols: `app/build/outputs/native-debug-symbols/release/native-debug-symbols.zip`
+  and AAB `BUNDLE-METADATA/.../liblitertlm_jni.so.dbg` entries.
+- Release APK installed on `lwe_test`; package reports `versionCode=4`, `versionName=3.0.0`.
+- `testDebugUnitTest`: 44 passed; `lintRelease`: 0 errors / 67 warnings;
+  `connectedDebugAndroidTest`: 6 passed.
+- Localized store listing blocks are within Play limits (title/short/full) and release notes are
+  within 500 characters (en 457, es 489, fr 491, de 498).
+- Play Console upload and Internal-testing rollout were **not** performed: no Console credentials
+  are available in this environment. The signed AAB and all copy are ready for upload.
 
 ### Work
 - Extensions hub navigation and cross-feature settings cleanup.
@@ -421,6 +516,26 @@ RemoteViews.
 | Remote AI | SSE/URL/auth | Mock server | One real endpoint |
 | Chat widget | — | — | Launcher/resize/update |
 
+## 3.0 verification evidence
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest` | 44 tests, 0 failed (includes skill parser, HTTP policy, device actions, OpenAI SSE) |
+| `lintRelease` | 0 errors, 67 warnings |
+| `connectedDebugAndroidTest` | 6 tests, 0 failed on `lwe_test` |
+| `/parallel` | Both branches returned (`alpha`, `beta`) on Gemma 3 1B; sequential on the 2.5 GB emulator |
+| `/handoff` | `handoff ok` from Gemma 3 1B; confirmation path for device actions covered by unit tests |
+| Skills | 3 starter skills installed from the public registry; `/` menu lists them |
+| MCP | Mock `10.0.2.2:8766`: 1 tool imported; `/mcp mock echo {"text":"hi"}` → `echo: hi` |
+| Remote AI | Mock OpenAI endpoint: new POST + `remote ok`; encrypted token storage |
+| LAN server | `http://10.0.2.15:8080/` served the sample site; traversal checks covered by handler design |
+| Chat widget | Placed on launcher, live transcript rendered, Reply focused the overlay input |
+| Release | `3.0.0` / `versionCode 4`; signed AAB with `debugSymbolLevel = FULL` |
+
+MobileActions-270M real-weight smoke test is the one external gap: the repository is gated behind a
+Hugging Face token and license acceptance. The catalog entry, parser, action allow-list, confirmation
+dialog and cross-model handoff path are implemented and tested.
+
 ## Risks and mitigations
 
 1. **RAM for parallel models.** Default concurrency 2; per-model RAM estimates; sequential fallback;
@@ -444,3 +559,11 @@ RemoteViews.
 | --- | --- | --- |
 | 2026-12-06 | Plan created | Scope captured; target 3.0.0 / versionCode 4 |
 | 2026-12-06 | P0 dark theme | Root Scaffold `contentColor` + hero content colour; dark-mode screenshots verified |
+| 2026-12-06 | P1–P5 runtime | Extensions store, secondary runner, skills, MCP and device-action parser implemented; 44 JVM tests pass |
+| 2026-12-06 | P2/P3 E2E | `/parallel` returned alpha + beta; `/handoff` returned `handoff ok` on Gemma 1B |
+| 2026-12-06 | P4/P5 E2E | Three starter skills installed; `/mcp mock echo` returned `echo: hi` |
+| 2026-12-06 | P6/P7 E2E | LAN site fetched at `10.0.2.15:8080`; mock remote logged POST and returned `remote ok` |
+| 2026-12-06 | P8 widget | Transcript widget on launcher; Reply opened the focused overlay |
+| 2026-12-06 | Docs | Privacy, README, Play checklist, 3.0 release notes and localized listing updated |
+| 2026-12-06 | Tests | 44 JVM unit tests, 6 connected tests and `lintRelease` (0 errors) pass |
+| 2026-12-06 | Release | `3.0.0` / `versionCode 4` signed AAB built, `jarsigner` + `bundletool` verified, copied to `AndroidKeys` |

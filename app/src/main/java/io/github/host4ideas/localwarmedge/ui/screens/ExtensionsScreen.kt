@@ -1,0 +1,559 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.host4ideas.localwarmedge.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.host4ideas.localwarmedge.ui.MainViewModel
+import io.github.host4ideas.localwarmedge.ui.components.GradientHero
+import io.github.host4ideas.localwarmedge.ui.components.InfoChip
+import io.github.host4ideas.localwarmedge.ui.components.SectionTitle
+import io.github.host4ideas.localwarmedge.ui.theme.WarmGreen
+
+@Composable
+fun ExtensionsScreen(viewModel: MainViewModel) {
+    val models by viewModel.models.collectAsStateWithLifecycle()
+    val skills by viewModel.skills.collectAsStateWithLifecycle()
+    val mcpServers by viewModel.mcpServers.collectAsStateWithLifecycle()
+    val remoteEndpoint by viewModel.remoteEndpoint.collectAsStateWithLifecycle()
+    val allowSubagents by viewModel.allowSubagents.collectAsStateWithLifecycle()
+    val allowHandoff by viewModel.allowHandoff.collectAsStateWithLifecycle()
+    val secondaryModelPath by viewModel.secondaryModelPath.collectAsStateWithLifecycle()
+    val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
+    val extensionBusy by viewModel.extensionBusy.collectAsStateWithLifecycle()
+    val webRunning by viewModel.webServerRunning.collectAsStateWithLifecycle()
+    val webUrl by viewModel.webServerUrl.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    var skillUrl by rememberSaveable { mutableStateOf("") }
+    var mcpName by rememberSaveable { mutableStateOf("") }
+    var mcpUrl by rememberSaveable { mutableStateOf("") }
+    var mcpToken by rememberSaveable { mutableStateOf("") }
+    var remoteUrl by rememberSaveable { mutableStateOf(remoteEndpoint?.baseUrl.orEmpty()) }
+    var remoteModel by rememberSaveable { mutableStateOf(remoteEndpoint?.model.orEmpty()) }
+    var remoteToken by rememberSaveable { mutableStateOf("") }
+    var portText by rememberSaveable { mutableStateOf("8080") }
+    var webFolderUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var modelMenu by remember { mutableStateOf(false) }
+
+    val folderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            webFolderUri = uri.toString()
+        }
+    }
+
+    val selectedModel = models.firstOrNull { it.path == secondaryModelPath }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("extensions_screen"),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 10.dp,
+            bottom = 32.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            GradientHero {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Extension, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Tools & extensions",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    InfoChip("On-device", color = WarmGreen)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("One engine.\nMore reach.", style = MaterialTheme.typography.displaySmall)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Subagents, local model handoffs, skills, MCP servers, remote AI and a LAN " +
+                        "preview server. Every network feature is opt-in and user-started.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                )
+            }
+        }
+
+        if (extensionBusy != null) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                ) {
+                    Column(Modifier.padding(14.dp)) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(6.dp))
+                        Text(extensionBusy!!, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+
+        item { SectionTitle("Agent capabilities", "Optional model orchestration.") }
+        item {
+            ExtensionCard {
+                SwitchRow(
+                    title = "Allow subagents",
+                    body = "Run /parallel tasks on up to two local models at once.",
+                    checked = allowSubagents,
+                    testTag = "allow_subagents_switch",
+                    onCheckedChange = viewModel::setAllowSubagents,
+                )
+                SwitchRow(
+                    title = "Allow model handoffs",
+                    body = "Let /handoff run a second local model, such as MobileActions-270M.",
+                    checked = allowHandoff,
+                    testTag = "allow_handoff_switch",
+                    onCheckedChange = viewModel::setAllowHandoff,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Secondary model",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Box {
+                    OutlinedButton(
+                        onClick = { modelMenu = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(selectedModel?.name ?: "Choose an installed model")
+                    }
+                    DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                        models.forEach { model ->
+                            DropdownMenuItem(
+                                text = { Text(model.name) },
+                                onClick = {
+                                    viewModel.setSecondaryModel(model.path)
+                                    modelMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+                if (models.isEmpty()) {
+                    Text(
+                        "Install a model in Models first.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Commands: /parallel task one || task two · /handoff prompt · /mcp server tool JSON",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item { SectionTitle("Skills", "Public Markdown skills, installed from any HTTPS URL.") }
+        item {
+            ExtensionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Smartphone, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Skill registry or single skill URL", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = skillUrl,
+                    onValueChange = { skillUrl = it },
+                    label = { Text("https://example.com/skills.json") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { viewModel.installSkillFromUrl(skillUrl) }) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Install skill")
+                }
+                if (skills.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "No skills installed. The registry may list skills with name, description " +
+                            "and url; LocalWarmEdge fetches each file and verifies size.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                skills.forEach { skill ->
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(skill.name, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "/${skill.id} · ${skill.description.ifBlank { "No description" }}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { viewModel.deleteSkill(skill.id) }) {
+                            Icon(
+                                Icons.Rounded.Delete,
+                                contentDescription = "Delete skill",
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item { SectionTitle("MCP servers", "Remote tools over HTTP/SSE. stdio is not supported on Android.") }
+        item {
+            ExtensionCard {
+                OutlinedTextField(
+                    value = mcpName,
+                    onValueChange = { mcpName = it },
+                    label = { Text("Server name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = mcpUrl,
+                    onValueChange = { mcpUrl = it },
+                    label = { Text("MCP endpoint URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = mcpToken,
+                    onValueChange = { mcpToken = it },
+                    label = { Text("Bearer token (optional)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { viewModel.addMcpServer(mcpName, mcpUrl, mcpToken) }) {
+                    Icon(Icons.Rounded.Dns, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Connect & import tools")
+                }
+                mcpServers.forEach { server ->
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(server.name, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${server.tools.size} tools · ${server.url}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (server.tools.isNotEmpty()) {
+                                Text(
+                                    server.tools.take(4).joinToString(", ") { it.name },
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                            Text(
+                                "/mcp ${server.id} ${server.tools.firstOrNull()?.name ?: "tool"} {\"key\":\"value\"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                        IconButton(onClick = { viewModel.refreshMcpServer(server.id) }) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Refresh MCP tools")
+                        }
+                        IconButton(onClick = { viewModel.deleteMcpServer(server.id) }) {
+                            Icon(
+                                Icons.Rounded.Delete,
+                                contentDescription = "Delete MCP server",
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item { SectionTitle("Remote AI", "OpenAI-compatible endpoint; the app becomes a proxy.") }
+        item {
+            ExtensionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Cloud, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        remoteEndpoint?.let { "${it.name} · ${it.model.ifBlank { "default" }}" }
+                            ?: "No endpoint saved",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Switch(
+                        checked = remoteEnabled,
+                        onCheckedChange = viewModel::setRemoteEnabled,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = remoteUrl,
+                    onValueChange = { remoteUrl = it },
+                    label = { Text("Base URL, e.g. https://host/v1") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = remoteModel,
+                    onValueChange = { remoteModel = it },
+                    label = { Text("Model id") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = remoteToken,
+                    onValueChange = { remoteToken = it },
+                    label = { Text("Bearer token (optional)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    Button(onClick = { viewModel.saveRemoteEndpoint(remoteUrl, remoteToken, remoteModel) }) {
+                        Text("Save endpoint")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = { viewModel.testRemoteEndpoint() }) {
+                        Text("Test")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = { viewModel.clearRemoteEndpoint() }) {
+                        Text("Remove")
+                    }
+                }
+                Text(
+                    "When enabled, Send uses the remote endpoint instead of the local model. " +
+                        "Tokens are encrypted and never logged.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item { SectionTitle("Local web server", "Share a generated site with devices on the same Wi-Fi.") }
+        item {
+            ExtensionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Language, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (webRunning) "Serving on the LAN" else "Not sharing",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (webRunning) InfoChip("LIVE", color = WarmGreen)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Folder: ${webFolderUri?.substringAfterLast("/") ?: "sample site (filesDir/sites)"}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = portText,
+                    onValueChange = { portText = it.filter(Char::isDigit).take(5) },
+                    label = { Text("Port") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    OutlinedButton(onClick = { folderLauncher.launch(null) }) {
+                        Text("Choose folder")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    if (webRunning) {
+                        Button(onClick = viewModel::stopWebServer) {
+                            Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Stop")
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                viewModel.startWebServer(
+                                    portText.toIntOrNull() ?: 8080,
+                                    webFolderUri?.let(Uri::parse),
+                                )
+                            },
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Start")
+                        }
+                    }
+                }
+                webUrl?.let { url ->
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            url,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { copyToClipboard(context, url) }) {
+                            Text("Copy")
+                        }
+                    }
+                    Text(
+                        "Keep the app open while sharing. The server is read-only and limited to the " +
+                            "selected folder.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                "Security: remote AI, MCP, skills and the LAN server only run when you start them. " +
+                    "Tokens are stored in EncryptedSharedPreferences. Skills are prompt instructions, " +
+                    "not executable code.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExtensionCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), content = content)
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    body: String,
+    checked: Boolean,
+    testTag: String,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                body,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(testTag),
+        )
+    }
+    Spacer(Modifier.height(10.dp))
+}
+
+private fun copyToClipboard(context: Context, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("LocalWarmEdge URL", text))
+}

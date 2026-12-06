@@ -130,5 +130,17 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/preloaded_chat_deck_widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.ChatTranscriptWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_chat_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/chat_transcript_widget_info" />
+        </receiver>
     </application>
 </manifest>

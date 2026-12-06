@@ -39,7 +39,7 @@ class ModelCatalogTest {
                 "${model.id} revision must be a full commit hash",
                 model.revision.matches(Regex("[0-9a-f]{40}")),
             )
-            assertTrue(model.sizeBytes > 500_000_000L)
+            assertTrue(model.sizeBytes > 200_000_000L)
             assertTrue(model.minRamGb >= 6)
             assertTrue(model.license.isNotBlank())
         }

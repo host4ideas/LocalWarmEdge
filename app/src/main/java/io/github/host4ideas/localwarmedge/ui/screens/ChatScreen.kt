@@ -135,9 +135,13 @@ fun ChatScreen(
     val streaming by viewModel.streaming.collectAsStateWithLifecycle()
     val warm by viewModel.warm.collectAsStateWithLifecycle()
     val pendingImage by viewModel.pendingImagePath.collectAsStateWithLifecycle()
+    val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
+    val skills by viewModel.skills.collectAsStateWithLifecycle()
+    val pendingDeviceAction by viewModel.pendingDeviceAction.collectAsStateWithLifecycle()
 
     val effectiveModelPath = activeProfile?.modelPath?.takeIf { it.isNotBlank() } ?: activeModelPath
     val hasModel = effectiveModelPath != null && models.any { it.path == effectiveModelPath }
+    val canChat = hasModel || remoteEnabled
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var input by rememberSaveable { mutableStateOf("") }
@@ -204,7 +208,7 @@ fun ChatScreen(
             onManage = onNavigateToProfiles,
         )
 
-        if (!hasModel) {
+        if (!canChat) {
             NoModelCard(
                 onImport = onNavigateToModels,
                 onManageChats = onNavigateToProfiles,
@@ -217,7 +221,7 @@ fun ChatScreen(
                     profile = activeProfile,
                     warmLabel = warmLabel(warm),
                     warmPhase = warm.phase,
-                    hasModel = hasModel,
+                    hasModel = canChat,
                     onPrewarm = viewModel::warmToggle,
                     onImportModel = onNavigateToModels,
                     onQuickPrompt = { prompt -> input = prompt },
@@ -247,6 +251,20 @@ fun ChatScreen(
             }
         }
 
+        if (input.startsWith("/") && skills.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                items(skills, key = { it.id }) { skill ->
+                    AssistChip(
+                        onClick = { input = "/${skill.id} " },
+                        label = { Text("/${skill.id}", maxLines = 1) },
+                    )
+                }
+            }
+        }
+
         ChatInputBar(
             input = input,
             onInputChange = { input = it },
@@ -255,7 +273,7 @@ fun ChatScreen(
             useDocs = useDocs || activeProfile?.useDocumentContext == true,
             docsForced = activeProfile?.useDocumentContext == true,
             pendingImage = pendingImage,
-            hasModel = hasModel,
+            hasModel = canChat,
             onSend = ::send,
             onStop = viewModel::stopStreaming,
             onMic = ::launchVoice,
@@ -264,6 +282,29 @@ fun ChatScreen(
             onToggleDocs = { useDocs = !(useDocs || activeProfile?.useDocumentContext == true) },
             onClearChat = { confirmClear = true },
             messagesEmpty = messages.isEmpty(),
+        )
+    }
+
+    pendingDeviceAction?.let { action ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPendingDeviceAction,
+            title = { Text("Confirm device action") },
+            text = {
+                Text(
+                    "${action.label}\n\n${action.type}: ${action.value}\n\n" +
+                        "LocalWarmEdge never runs a device action without this confirmation.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::executePendingDeviceAction) {
+                    Text("Execute")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissPendingDeviceAction) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 

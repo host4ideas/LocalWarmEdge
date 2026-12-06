@@ -73,6 +73,26 @@ class SettingsRepository(context: Context) {
     )
     val shareChatHistory: StateFlow<Boolean> = _shareChatHistory.asStateFlow()
 
+    private val _allowSubagents = MutableStateFlow(
+        prefs.getBoolean(KEY_ALLOW_SUBAGENTS, false),
+    )
+    val allowSubagents: StateFlow<Boolean> = _allowSubagents.asStateFlow()
+
+    private val _allowHandoff = MutableStateFlow(
+        prefs.getBoolean(KEY_ALLOW_HANDOFF, false),
+    )
+    val allowHandoff: StateFlow<Boolean> = _allowHandoff.asStateFlow()
+
+    private val _secondaryModelPath = MutableStateFlow(
+        prefs.getString(KEY_SECONDARY_MODEL, null),
+    )
+    val secondaryModelPath: StateFlow<String?> = _secondaryModelPath.asStateFlow()
+
+    private val _remoteEnabled = MutableStateFlow(
+        prefs.getBoolean(KEY_REMOTE_ENABLED, false),
+    )
+    val remoteEnabled: StateFlow<Boolean> = _remoteEnabled.asStateFlow()
+
     fun setActiveProfileId(id: Long) {
         prefs.edit().putLong(KEY_ACTIVE_PROFILE, id).apply()
         _activeProfileId.value = id
@@ -108,6 +128,26 @@ class SettingsRepository(context: Context) {
         _shareChatHistory.value = enabled
     }
 
+    fun setAllowSubagents(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ALLOW_SUBAGENTS, enabled).apply()
+        _allowSubagents.value = enabled
+    }
+
+    fun setAllowHandoff(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ALLOW_HANDOFF, enabled).apply()
+        _allowHandoff.value = enabled
+    }
+
+    fun setSecondaryModelPath(path: String?) {
+        prefs.edit().putString(KEY_SECONDARY_MODEL, path).apply()
+        _secondaryModelPath.value = path
+    }
+
+    fun setRemoteEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_REMOTE_ENABLED, enabled).apply()
+        _remoteEnabled.value = enabled
+    }
+
     fun warmTtlValue(): WarmTtl = _warmTtl.value
 
     fun activeProfileIdValue(): Long = _activeProfileId.value
@@ -122,6 +162,14 @@ class SettingsRepository(context: Context) {
 
     fun shareChatHistoryValue(): Boolean = _shareChatHistory.value
 
+    fun allowSubagentsValue(): Boolean = _allowSubagents.value
+
+    fun allowHandoffValue(): Boolean = _allowHandoff.value
+
+    fun secondaryModelPathValue(): String? = _secondaryModelPath.value
+
+    fun remoteEnabledValue(): Boolean = _remoteEnabled.value
+
     private companion object {
         const val PREFS_NAME = "localwarmedge_settings"
         const val KEY_ACTIVE_PROFILE = "active_profile_id"
@@ -131,5 +179,9 @@ class SettingsRepository(context: Context) {
         const val KEY_PREWARM_BOOT = "prewarm_on_boot"
         const val KEY_DOCUMENT_FOLDER = "document_folder_uri"
         const val KEY_SHARE_CHAT_HISTORY = "share_chat_history"
+        const val KEY_ALLOW_SUBAGENTS = "allow_subagents"
+        const val KEY_ALLOW_HANDOFF = "allow_handoff"
+        const val KEY_SECONDARY_MODEL = "secondary_model_path"
+        const val KEY_REMOTE_ENABLED = "remote_enabled"
     }
 }

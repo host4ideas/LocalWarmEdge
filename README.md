@@ -52,15 +52,21 @@ Cold starts are for coffee.
 | **Preloaded chat profiles** | Room-backed templates with title, system prompt, model path, GPU/CPU backend, thinking-token budget, optional SAF folder, vision toggle and pin state. |
 | **Optional shared chat memory** | `Settings -> Chat memory` can prefill a bounded transcript of recent messages from the user's other chats into every warm conversation. The transcript stays on-device, is capped in size, and is never added to the visible chat. |
 | **KV-cache prefill** | `ConversationConfig(prefillPrefaceOnInit = true)` so the preface/system prompt is evaluated during pre-warm, not on first prompt. |
-| **Two Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload) and 4×2 Preloaded Chat Deck (up to four pinned chats). |
+| **Three Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload), 4×2 Preloaded Chat Deck (up to four pinned chats) and a resizable chat-transcript widget with Reply/Open. |
 | **Quick overlay** | Bottom-sheet Compose UI with auto-focus, speech recognition, streaming tokens, reasoning channel, source count, stop and “open full app”. |
+| **Subagents** | `Tools → Allow subagents`; `/parallel task one || task two` runs two independent one-shot local models. Concurrency is 2 on 6 GB+ devices and 1 on low-RAM devices. |
+| **Model handoff** | `/handoff prompt` runs the selected secondary model. Built-in catalog entry `MobileActions-270M` (gated) can propose JSON device actions; only an allow-list is executable and every action requires confirmation. |
+| **Skills** | Install Markdown/JSON skills or a registry index from any HTTPS URL in **Tools**. Installed skills appear in the chat `/` menu and inject their instructions for one turn. |
+| **MCP** | Connect MCP servers over HTTPS using the HTTP/SSE transport (loopback HTTP is allowed for development), import tools via `tools/list`, refresh them, and call with `/mcp server tool {"json":"args"}`. stdio is intentionally unsupported on Android. |
+| **Remote AI** | Enable an HTTPS OpenAI-compatible endpoint in **Tools** (loopback/emulator HTTP is allowed for testing), then Send streams from the remote server. The app is a client to the user's server, never a developer proxy. |
+| **LAN preview server** | Serve the sample site or a SAF folder read-only on the local network (default port 8080) while the Tools screen is open; stop closes the socket. |
 | **Local RAG** | SAF folder scanner → PDF/text extraction → paragraph-aware chunker → Room + **bundled SQLite FTS5** external-content index → top-K snippets injected into the warm conversation. |
 | **Background indexing** | `DocumentIndexWorker` (WorkManager) with foreground progress, periodic refresh, stale-document cleanup and folder-prefix filtering. |
 | **Keep-alive controls** | Silent low-priority FGS notification with **Unload RAM**; TTL auto-unload; “while charging” and “always warm” modes; optional boot/unlock pre-warm. |
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
 | **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
-| **Zero telemetry** | No analytics, crash reporting, ads or account. No network request unless you start a model download. |
-| **Tests** | 30 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning and shared context; 6 instrumented Compose/FTS5 E2E tests. |
+| **Zero telemetry** | No analytics, crash reporting, ads or account. Network features (downloads, skills, MCP, remote AI, LAN preview) are off by default and user-started. |
+| **Tests** | 44 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation and OpenAI SSE parsing; instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -68,7 +74,7 @@ Cold starts are for coffee.
 
 ```mermaid
 flowchart LR
-  W["Glance widgets<br/>4×1 Quick AI · 4×2 Chat Deck"]
+  W["Glance widgets<br/>4×1 Quick AI · 4×2 Chat Deck · Chat transcript"]
   O["QuickOverlayActivity<br/>translucent bottom sheet"]
   M["MainActivity<br/>Compose Material 3"]
   C["WarmServiceClient<br/>binder + SharedFlow"]
@@ -256,13 +262,27 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 5. Long-press the home screen → Widgets → LocalWarmEdge, then add:
    - **Quick AI Bar (4×1)** — status dot, Search Docs, Ask, Warm/Unload.
    - **Preloaded Chat Deck (4×2)** — up to four pinned chats.
-6. Optional: grant notification permission in **Settings** so the keep-alive notification and
+   - **Chat with LocalWarmEdge** — live transcript; **Reply** opens the warm overlay with the
+     keyboard focused.
+6. Optional: open **Tools** to enable subagents/handoffs, pick a secondary model, install skills,
+   connect an MCP server, add a remote AI endpoint or start the LAN preview server.
+7. Optional: grant notification permission in **Settings** so the keep-alive notification and
    **Unload RAM** action are visible.
-7. Optional: add a global document folder in **Settings** and press **Reindex now**, or bind a folder
+8. Optional: add a global document folder in **Settings** and press **Reindex now**, or bind a folder
    per chat.
-8. Optional: enable **Settings → Chat memory → Share history across chats**. New warm conversations
+9. Optional: enable **Settings → Chat memory → Share history across chats**. New warm conversations
    then start with a size-capped transcript of recent messages from your other chats. The transcript
    is prefilled into the system prompt and never leaves the device.
+
+### Slash commands
+
+| Command | What it does |
+| --- | --- |
+| `/parallel task one || task two` | Runs both tasks on the secondary local model and posts a two-branch answer. Needs **Allow subagents**. |
+| `/handoff prompt` | Runs one prompt on the secondary model; JSON device actions are parsed and require confirmation. Needs **Allow model handoffs**. |
+| `/skill <id> prompt` | Injects one installed skill's instructions into the next local prompt. Typing `/` lists installed skills. |
+| `/mcp server tool {"key":"value"}` | Calls an imported MCP tool and posts its result in the chat. |
+| `/remote prompt` | Sends one prompt to the configured remote endpoint even if remote mode is off. |
 
 ### Backend tips
 
@@ -292,17 +312,18 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 
 ## Privacy & zero telemetry
 
-- **No analytics, no crash SDK, no ads, no accounts, no remote server.**
-- Chat text, prompts, document text, embeddings/chunks and settings stay in app-private storage.
+- **No analytics, no crash SDK, no ads, no accounts and no developer-operated server.**
+- Chat text, prompts, document text, embeddings/chunks, extension metadata and settings stay in
+  app-private storage by default.
 - Android backup is disabled (`allowBackup=false`), so chats/models/documents are not uploaded to
   Google backup.
-- `INTERNET` exists only for optional Hugging Face model downloads. If you never tap download, the app
-  itself makes no network request. Voice dictation is handed to your installed Android speech
-  recognizer, which has its own policy.
-- The optional Hugging Face token is stored with `EncryptedSharedPreferences` + Android Keystore,
-  attached only to allow-listed Hugging Face hosts, never logged and never persisted in WorkManager
-  input data.
-- Widgets read only non-sensitive status/profile data. No prompt text is written to widget state.
+- `INTERNET` is used only for features the user starts: model downloads, HTTPS skill installs, MCP
+  calls, remote AI and the LAN preview server. Remote AI prompts go only to the endpoint the user
+  configured; there is no silent fallback to another host.
+- The optional Hugging Face, remote-AI and MCP tokens are stored with `EncryptedSharedPreferences` +
+  Android Keystore and are never logged or persisted in WorkManager input data.
+- The chat transcript widget shows the active chat's last messages on the home screen. The launcher
+  can read them; use it only on a home screen where that is acceptable.
 - See [PRIVACY.md](PRIVACY.md) for the store-ready privacy policy.
 
 ### Security guidelines for contributors
@@ -389,7 +410,8 @@ rollout. Key facts:
 - Release application id: `ai.host4ideas.localwarmedge`
 - Build a signed bundle with `./gradlew bundleRelease`
 - Never commit upload keystores or passwords
-- The app collects no data; declare “No data collected/shared” truthfully
+- The developer collects no data; complete the Data safety form with the optional user-configured
+  remote AI/MCP transfers described in `docs/PLAY_STORE.md`
 - Declare the `specialUse`/`dataSync` foreground services and their user-visible purpose
 - Provide the GitHub Pages privacy policy URL
 
@@ -397,9 +419,10 @@ rollout. Key facts:
 
 ## Roadmap
 
-The next-release plan — subagents, cross-model handoffs, skills/MCP, LAN web server, remote AI
-endpoints, chat widget and the dark-theme audit — is tracked with acceptance criteria and progress
-evidence in [`docs/PLAN-3.0.md`](docs/PLAN-3.0.md).
+The 3.0 feature set - subagents, cross-model handoffs, skills/MCP, LAN web server, remote AI
+endpoints, chat widget and the dark-theme audit - is implemented and tracked with acceptance
+criteria, scope decisions and verification evidence in
+[`docs/PLAN-3.0.md`](docs/PLAN-3.0.md). Deferred items are listed there for 3.1.
 
 ---
 

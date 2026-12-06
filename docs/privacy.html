@@ -26,12 +26,14 @@
       <a class="legal-back" href="index.html">← Back to LocalWarmEdge</a>
       <div class="eyebrow">Store-ready privacy policy</div>
       <h1>Privacy Policy</h1>
-      <p class="updated">Last updated: December 5, 2026</p>
+      <p class="updated">Last updated: December 6, 2026</p>
 
       <p>
-        LocalWarmEdge is an offline-first Android application. It does not operate a server, require
-        an account, or collect telemetry. This page is the public privacy policy referenced by the
-        Google Play listing.
+        LocalWarmEdge is an offline-first Android application. It does not operate a developer server,
+        require an account, or collect telemetry. Optional features let <strong>you</strong> connect
+        the app to services you choose: model downloads, skill registries, MCP servers, remote AI
+        endpoints, and a local network preview server. This page is the public privacy policy
+        referenced by the Google Play listing.
       </p>
 
       <h2>What stays on your device</h2>
@@ -40,23 +42,49 @@
         <li>Selected <code>.litertlm</code> model files (app-private storage)</li>
         <li>Text extracted from folders you explicitly grant through Android's Storage Access Framework</li>
         <li>The local full-text search index (SQLite FTS5)</li>
+        <li>Installed skill instructions, MCP tool lists, endpoint names/URLs and settings</li>
         <li>Warm-state and widget status (non-sensitive SharedPreferences)</li>
-        <li>Your optional Hugging Face token, encrypted with an Android Keystore key</li>
+        <li>Your optional Hugging Face, remote-AI and MCP tokens, encrypted with an Android Keystore key</li>
       </ul>
-      <p>None of this is uploaded, sold, shared with advertisers, or used to train anything.</p>
+      <p>
+        None of this is sold, shared with advertisers, or used to train anything. It is sent off the
+        device only to destinations you configure and only when you start the matching action.
+      </p>
 
       <h2>Network access</h2>
+      <p>The app declares <code>INTERNET</code> for features that are off until you enable them:</p>
+      <ul>
+        <li><strong>Model downloads.</strong> The request goes directly to the pinned Hugging Face URL
+          or CDN that you start. The optional Hugging Face token is attached only to allow-listed
+          Hugging Face hosts.</li>
+        <li><strong>Skills.</strong> When you install from a URL, the app fetches that URL and any
+          skill files listed in its registry. The source URL is stored for review.</li>
+        <li><strong>MCP servers.</strong> When you connect, refresh tools, or run <code>/mcp</code>,
+          JSON-RPC tool requests go to the server URL you added. Arguments and results are sent to
+          that server and stored locally in the chat.</li>
+        <li><strong>Remote AI.</strong> When remote mode is enabled, your prompt and the active
+          profile's system prompt are sent to the OpenAI-compatible endpoint you configured. The app
+          does not silently fall back or send to any other host.</li>
+        <li><strong>LAN preview server.</strong> While you run it, the app serves the folder you
+          selected, read-only, to devices that can reach your phone on the same network. Stop sharing
+          to close the socket.</li>
+      </ul>
       <p>
-        The app declares the <code>INTERNET</code> permission solely to download a model file that
-        <strong>you</strong> explicitly request from a Hugging Face URL. The request goes directly to
-        Hugging Face or its CDN. The optional token is attached only to Hugging Face hosts. No prompts,
-        documents, chat history or device identifiers are included. If you never use the download
-        button, the app makes no network requests.
+        No developer-operated proxy sits in the middle. The app does not include prompts, documents,
+        chat history or device identifiers in model-download or skill-registry requests.
+        Third-party endpoints you configure have their own privacy policies.
+      </p>
+
+      <h2>Widgets</h2>
+      <p>
+        The chat transcript widget shows the latest messages of the active profile on your home
+        screen. Your launcher and anyone who can see the screen may be able to read them. Use the
+        chat widget only on a home screen you are comfortable exposing the transcript on.
       </p>
 
       <h2>Permissions</h2>
       <ul>
-        <li><code>INTERNET</code> — optional model download.</li>
+        <li><code>INTERNET</code> — optional model download, skill install, MCP, remote AI and the local preview server.</li>
         <li><code>POST_NOTIFICATIONS</code> — visible keep-alive notification with the “Unload RAM” action.</li>
         <li><code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>,
           <code>FOREGROUND_SERVICE_SPECIAL_USE</code> — hold a user-selected model hot in RAM and

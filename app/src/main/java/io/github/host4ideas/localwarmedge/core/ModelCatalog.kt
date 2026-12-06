@@ -77,6 +77,19 @@ object ModelCatalog {
             license = "MIT",
         ),
         CatalogModel(
+            id = "mobile-actions-270m",
+            name = "MobileActions 270M",
+            description = "Function-calling model for safe device actions. Pair it with a chat " +
+                "model through Model handoffs. Needs a free Hugging Face token.",
+            repoId = "litert-community/functiongemma-270m-ft-mobile-actions",
+            fileName = "mobile_actions_q8_ekv1024.litertlm",
+            revision = "38942192c9b723af836d489074823ff33d4a3e7a",
+            sizeBytes = 288_964_608L,
+            minRamGb = 6,
+            license = "Gemma Terms",
+            requiresToken = true,
+        ),
+        CatalogModel(
             id = "gemma-4-e2b",
             name = "Gemma 4 E2B",
             description = "Google's newest small Gemma. Strong reasoning and writing on 8 GB+ " +
