@@ -395,6 +395,14 @@ rollout. Key facts:
 
 ---
 
+## Roadmap
+
+The next-release plan — subagents, cross-model handoffs, skills/MCP, LAN web server, remote AI
+endpoints, chat widget and the dark-theme audit — is tracked with acceptance criteria and progress
+evidence in [`docs/PLAN-3.0.md`](docs/PLAN-3.0.md).
+
+---
+
 ## License
 
 Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE).

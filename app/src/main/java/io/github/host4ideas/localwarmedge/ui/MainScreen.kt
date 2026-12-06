@@ -125,6 +125,7 @@ fun MainScreen(viewModel: MainViewModel) {
                 .fillMaxSize()
                 .testTag("main_screen"),
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
