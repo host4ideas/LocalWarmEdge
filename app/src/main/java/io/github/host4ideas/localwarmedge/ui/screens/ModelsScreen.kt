@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Delete
@@ -42,7 +43,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -52,11 +53,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +75,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.host4ideas.localwarmedge.core.CatalogModel
+import io.github.host4ideas.localwarmedge.core.GalleryImport
+import io.github.host4ideas.localwarmedge.core.ModelCatalog
+import io.github.host4ideas.localwarmedge.ui.DownloadUi
 import io.github.host4ideas.localwarmedge.ui.MainViewModel
 import io.github.host4ideas.localwarmedge.ui.components.GradientHero
 import io.github.host4ideas.localwarmedge.ui.components.InfoChip
@@ -86,10 +93,17 @@ fun ModelsScreen(viewModel: MainViewModel) {
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
     val download by viewModel.downloadUi.collectAsStateWithLifecycle()
     val hasToken by viewModel.hasToken.collectAsStateWithLifecycle()
+    val galleryInstalled by viewModel.galleryInstalled.collectAsStateWithLifecycle()
+    val galleryScanning by viewModel.galleryScanning.collectAsStateWithLifecycle()
+    val galleryModels by viewModel.galleryModels.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var downloadUrl by rememberSaveable { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<MainViewModel.LocalModelUi?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.scanGalleryModels()
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -134,8 +148,9 @@ fun ModelsScreen(viewModel: MainViewModel) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Import a .litertlm bundle. It is copied into app-private storage and loaded " +
-                        "directly by LiteRT-LM. Model files are never committed, uploaded or backed up.",
+                    "Download a recommended bundle in one tap, or import a .litertlm file. " +
+                        "Everything is copied into app-private storage and loaded directly by " +
+                        "LiteRT-LM. Model files are never committed, uploaded or backed up.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                 )
@@ -167,6 +182,36 @@ fun ModelsScreen(viewModel: MainViewModel) {
                     )
                 }
             }
+        }
+
+        if (download.running || download.error != null) {
+            item {
+                DownloadStatusCard(
+                    download = download,
+                    onDismiss = { viewModel.dismissDownloadError() },
+                )
+            }
+        }
+
+        item {
+            SectionTitle(
+                title = "Model library",
+                subtitle = "One tap downloads the same LiteRT-LM builds used by Google AI Edge " +
+                    "Gallery. Files are pinned to a commit and downloaded from Hugging Face.",
+            )
+        }
+
+        items(ModelCatalog.models.size, key = { "catalog_${ModelCatalog.models[it].id}" }) { index ->
+            val entry = ModelCatalog.models[index]
+            val installed = models.firstOrNull { installedNameMatches(it.name, entry.fileName) }
+            CatalogModelCard(
+                entry = entry,
+                installed = installed != null,
+                active = installed?.path == activePath,
+                busy = download.running || importing,
+                hasToken = hasToken,
+                onDownload = { viewModel.downloadCatalogModel(entry) },
+            )
         }
 
         item {
@@ -258,6 +303,19 @@ fun ModelsScreen(viewModel: MainViewModel) {
         }
 
         item {
+            GalleryImportCard(
+                installed = galleryInstalled,
+                scanning = galleryScanning,
+                found = galleryModels,
+                busy = importing || download.running,
+                onScan = { viewModel.scanGalleryModels() },
+                onOpenGallery = { GalleryImport.openGallery(context) },
+                onImport = { viewModel.importGalleryModel(it) },
+                onPickFile = { importLauncher.launch(arrayOf("*/*")) },
+            )
+        }
+
+        item {
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -317,45 +375,6 @@ fun ModelsScreen(viewModel: MainViewModel) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Download in background")
-                    }
-                    if (download.running) {
-                        Spacer(Modifier.height(12.dp))
-                        if (download.progress in 0..100) {
-                            LinearProgressIndicator(
-                                progress = { download.progress / 100f },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Text(
-                                "${download.progress}% · ${download.message ?: "Downloading"}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        } else {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            Text(
-                                download.message ?: "Downloading…",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
-                    }
-                    if (download.error != null) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            download.error!!,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                    if (!download.running && download.error == null && download.message != null) {
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            download.message!!,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = WarmGreen,
-                        )
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -447,5 +466,334 @@ fun ModelsScreen(viewModel: MainViewModel) {
                 TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
             },
         )
+    }
+}
+
+private fun installedNameMatches(installed: String, catalogFileName: String): Boolean {
+    if (installed.equals(catalogFileName, ignoreCase = true)) return true
+    val base = catalogFileName.substringBeforeLast('.')
+    return installed.startsWith("$base-", ignoreCase = true) &&
+        installed.endsWith(".litertlm", ignoreCase = true)
+}
+
+@Composable
+private fun DownloadStatusCard(
+    download: DownloadUi,
+    onDismiss: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+        ),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                if (download.error != null) "Download failed" else "Downloading model",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(8.dp))
+            if (download.running) {
+                if (download.progress in 0..100) {
+                    LinearProgressIndicator(
+                        progress = { download.progress / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            val detail = when {
+                download.error != null -> download.error!!
+                download.running && download.progress in 0..100 ->
+                    "${download.progress}% · ${download.message ?: "Downloading"}"
+                else -> download.message ?: "Preparing download…"
+            }
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (download.error != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            if (download.error != null && !download.running) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text("Dismiss")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogModelCard(
+    entry: CatalogModel,
+    installed: Boolean,
+    active: Boolean,
+    busy: Boolean,
+    hasToken: Boolean,
+    onDownload: () -> Unit,
+) {
+    val context = LocalContext.current
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("catalog_row_${entry.id}"),
+        colors = CardDefaults.cardColors(
+            containerColor = if (active) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
+        ),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    entry.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (installed) {
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = WarmGreen,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        if (active) "Active" else "Installed",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (active) MaterialTheme.colorScheme.primary else WarmGreen,
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                entry.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(9.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                InfoChip(entry.sizeLabel)
+                InfoChip(entry.ramLabel)
+            }
+            Spacer(Modifier.height(6.dp))
+            val access = entry.accessLabel
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                InfoChip(entry.license)
+                if (access != null) {
+                    InfoChip(
+                        access,
+                        color = if (hasToken) WarmGreen else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            if (entry.requiresToken && !hasToken) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Add a Hugging Face token in Settings. Gated models also require accepting " +
+                        "their license on Hugging Face.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!installed) {
+                    Button(
+                        onClick = onDownload,
+                        enabled = !busy,
+                        modifier = Modifier.testTag("catalog_download_${entry.id}"),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Download,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text("Download")
+                    }
+                } else {
+                    InfoChip(
+                        if (active) "Selected for chat" else "Already installed",
+                        color = WarmGreen,
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                TextButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://huggingface.co/${entry.repoId}"),
+                                ),
+                            )
+                        }
+                    },
+                ) {
+                    Text("Model card")
+                    Spacer(Modifier.width(3.dp))
+                    Icon(
+                        Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryImportCard(
+    installed: Boolean,
+    scanning: Boolean,
+    found: List<MainViewModel.GalleryModelUi>,
+    busy: Boolean,
+    onScan: () -> Unit,
+    onOpenGallery: () -> Unit,
+    onImport: (MainViewModel.GalleryModelUi) -> Unit,
+    onPickFile: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.PhoneAndroid,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    "Google AI Edge Gallery",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Gallery saves models in its own app folder. Android 11+ blocks other apps " +
+                    "from reading it; older devices, or copies you move to Downloads, can be " +
+                    "imported here. The library above uses the same Google LiteRT-LM builds.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            when {
+                scanning -> {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Checking Gallery folders…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                found.isNotEmpty() -> {
+                    Text(
+                        "Readable Gallery models",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    found.forEach { model ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    model.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    model.sizeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(
+                                onClick = { onImport(model) },
+                                enabled = !busy,
+                            ) {
+                                Text("Import")
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    Text(
+                        if (installed) {
+                            "No readable .litertlm files were found in Gallery's app folder."
+                        } else {
+                            "Gallery is not installed on this device."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (installed) {
+                    OutlinedButton(
+                        onClick = onScan,
+                        enabled = !scanning && !busy,
+                    ) {
+                        Text("Scan again")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                TextButton(onClick = onOpenGallery) {
+                    Text(if (installed) "Open Gallery" else "Get Gallery")
+                    Spacer(Modifier.width(3.dp))
+                    Icon(
+                        Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+            TextButton(onClick = onPickFile, enabled = !busy) {
+                Icon(
+                    Icons.Rounded.UploadFile,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Import a .litertlm file")
+            }
+            Text(
+                "Tip: with a computer you can copy a Gallery model out of " +
+                    "Android/data/com.google.ai.edge.gallery/files into Downloads, then import it.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

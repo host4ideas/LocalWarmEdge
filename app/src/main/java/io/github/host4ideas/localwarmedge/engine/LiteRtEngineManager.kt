@@ -277,8 +277,12 @@ class LiteRtEngineManager(
         } else {
             ThinkingConfig(enableThinking = false)
         }
+        val combinedSystemPrompt = listOfNotNull(
+            profile.systemPrompt.takeIf { it.isNotBlank() },
+            profile.sharedContext?.takeIf { it.isNotBlank() },
+        ).joinToString("\n\n")
         val config = ConversationConfig(
-            systemInstruction = profile.systemPrompt
+            systemInstruction = combinedSystemPrompt
                 .takeIf { it.isNotBlank() }
                 ?.let { Contents.of(it) },
             prefillPrefaceOnInit = true,

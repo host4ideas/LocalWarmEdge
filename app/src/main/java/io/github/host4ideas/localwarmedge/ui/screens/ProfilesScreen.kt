@@ -92,6 +92,7 @@ import kotlin.math.roundToInt
 fun ProfilesScreen(viewModel: MainViewModel) {
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val models by viewModel.models.collectAsStateWithLifecycle()
+    val shareChatHistory by viewModel.shareChatHistory.collectAsStateWithLifecycle()
     var editorProfile by remember { mutableStateOf<PreloadedChat?>(null) }
     var editorVisible by rememberSaveable { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<PreloadedChat?>(null) }
@@ -128,14 +129,25 @@ fun ProfilesScreen(viewModel: MainViewModel) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item {
-                    Text(
-                        "Preloaded chats",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Preloaded chats",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (shareChatHistory) {
+                            InfoChip("Shared context", color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
                     Text(
                         "Pin up to four cards to the home-screen deck. The active conversation is " +
-                            "prefilled into the KV cache.",
+                            "prefilled into the KV cache." +
+                            if (shareChatHistory) {
+                                " New chats also start with recent context from your other chats."
+                            } else {
+                                ""
+                            },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),

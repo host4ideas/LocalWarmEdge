@@ -87,8 +87,17 @@ interface ChatMessageDao {
     )
     suspend fun recentForProfile(profileId: Long, limit: Int): List<ChatMessage>
 
+    @Query(
+        "SELECT * FROM chat_messages WHERE profileId != :profileId AND isError = 0 " +
+            "ORDER BY createdAt DESC, id DESC LIMIT :limit",
+    )
+    suspend fun recentExcludingProfile(profileId: Long, limit: Int): List<ChatMessage>
+
     @Query("SELECT COUNT(*) FROM chat_messages WHERE profileId = :profileId")
     fun observeCount(profileId: Long): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM chat_messages WHERE profileId = :profileId")
+    suspend fun count(profileId: Long): Int
 
     @Insert
     suspend fun insert(message: ChatMessage): Long

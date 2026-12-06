@@ -90,6 +90,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val ttl by viewModel.warmTtl.collectAsStateWithLifecycle()
     val prewarmUnlock by viewModel.prewarmOnUnlock.collectAsStateWithLifecycle()
     val prewarmBoot by viewModel.prewarmOnBoot.collectAsStateWithLifecycle()
+    val shareChatHistory by viewModel.shareChatHistory.collectAsStateWithLifecycle()
     val documentFolderUri by viewModel.documentFolderUri.collectAsStateWithLifecycle()
     val chunkCount by viewModel.chunkCount.collectAsStateWithLifecycle()
     val indexUi by viewModel.indexUi.collectAsStateWithLifecycle()
@@ -227,6 +228,34 @@ fun SettingsScreen(viewModel: MainViewModel) {
                             TextButton(onClick = ::askNotificationsIfNeeded) { Text("Allow") }
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            SectionTitle(
+                title = "Chat memory",
+                subtitle = "Optional context from your other local chats.",
+            )
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    SettingsSwitchRow(
+                        title = "Share history across chats",
+                        body = "When enabled, each warm conversation starts with a compact " +
+                            "transcript of recent messages from your other chats. It is prefilled " +
+                            "as background memory, stays on this device, and is never added to the " +
+                            "visible chat.",
+                        checked = shareChatHistory,
+                        testTag = "share_chat_history_switch",
+                        onCheckedChange = { viewModel.setShareChatHistory(it) },
+                    )
                 }
             }
         }

@@ -68,6 +68,11 @@ class SettingsRepository(context: Context) {
     )
     val documentFolderUri: StateFlow<String?> = _documentFolderUri.asStateFlow()
 
+    private val _shareChatHistory = MutableStateFlow(
+        prefs.getBoolean(KEY_SHARE_CHAT_HISTORY, false),
+    )
+    val shareChatHistory: StateFlow<Boolean> = _shareChatHistory.asStateFlow()
+
     fun setActiveProfileId(id: Long) {
         prefs.edit().putLong(KEY_ACTIVE_PROFILE, id).apply()
         _activeProfileId.value = id
@@ -98,6 +103,11 @@ class SettingsRepository(context: Context) {
         _documentFolderUri.value = uri
     }
 
+    fun setShareChatHistory(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHARE_CHAT_HISTORY, enabled).apply()
+        _shareChatHistory.value = enabled
+    }
+
     fun warmTtlValue(): WarmTtl = _warmTtl.value
 
     fun activeProfileIdValue(): Long = _activeProfileId.value
@@ -110,6 +120,8 @@ class SettingsRepository(context: Context) {
 
     fun documentFolderUriValue(): String? = _documentFolderUri.value
 
+    fun shareChatHistoryValue(): Boolean = _shareChatHistory.value
+
     private companion object {
         const val PREFS_NAME = "localwarmedge_settings"
         const val KEY_ACTIVE_PROFILE = "active_profile_id"
@@ -118,5 +130,6 @@ class SettingsRepository(context: Context) {
         const val KEY_PREWARM_UNLOCK = "prewarm_on_unlock"
         const val KEY_PREWARM_BOOT = "prewarm_on_boot"
         const val KEY_DOCUMENT_FOLDER = "document_folder_uri"
+        const val KEY_SHARE_CHAT_HISTORY = "share_chat_history"
     }
 }

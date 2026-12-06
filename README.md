@@ -4,7 +4,7 @@
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![LiteRT-LM](https://img.shields.io/badge/LiteRT--LM-0.18-FF8A3D)](https://github.com/google-ai-edge/LiteRT-LM)
+[![LiteRT-LM](https://img.shields.io/badge/LiteRT--LM-0.20.1-FF8A3D)](https://github.com/google-ai-edge/LiteRT-LM)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 [![Telemetry](https://img.shields.io/badge/telemetry-zero-4ADE80)](#privacy--zero-telemetry)
@@ -50,6 +50,7 @@ Cold starts are for coffee.
 | --- | --- |
 | **Warm engine** | `AiWarmService`, a bound + started foreground service owning a single-thread executor. All LiteRT-LM creation, initialization, generation, cancellation and close calls run there. |
 | **Preloaded chat profiles** | Room-backed templates with title, system prompt, model path, GPU/CPU backend, thinking-token budget, optional SAF folder, vision toggle and pin state. |
+| **Optional shared chat memory** | `Settings -> Chat memory` can prefill a bounded transcript of recent messages from the user's other chats into every warm conversation. The transcript stays on-device, is capped in size, and is never added to the visible chat. |
 | **KV-cache prefill** | `ConversationConfig(prefillPrefaceOnInit = true)` so the preface/system prompt is evaluated during pre-warm, not on first prompt. |
 | **Two Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload) and 4×2 Preloaded Chat Deck (up to four pinned chats). |
 | **Quick overlay** | Bottom-sheet Compose UI with auto-focus, speech recognition, streaming tokens, reasoning channel, source count, stop and “open full app”. |
@@ -57,9 +58,9 @@ Cold starts are for coffee.
 | **Background indexing** | `DocumentIndexWorker` (WorkManager) with foreground progress, periodic refresh, stale-document cleanup and folder-prefix filtering. |
 | **Keep-alive controls** | Silent low-priority FGS notification with **Unload RAM**; TTL auto-unload; “while charging” and “always warm” modes; optional boot/unlock pre-warm. |
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
-| **Optional gated downloads** | Direct `.litertlm` downloads from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore — never in `BuildConfig`, Room, WorkManager inputs or logs. |
+| **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
 | **Zero telemetry** | No analytics, crash reporting, ads or account. No network request unless you start a model download. |
-| **Tests** | JVM unit tests for chunking/query sanitation/model handling; instrumented Compose E2E and real FTS5 E2E tests. |
+| **Tests** | 30 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning and shared context; 6 instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -160,17 +161,29 @@ LocalWarmEdge/
 
 ## Supported `.litertlm` models
 
-LocalWarmEdge does **not** ship model weights. Import any LiteRT-LM compatible bundle that matches
-your device ABI and RAM:
+LocalWarmEdge does **not** ship model weights. The Models tab offers a one-tap library of pinned
+LiteRT-LM bundles (the same files used by Google AI Edge Gallery), plus a normal file import for any
+compatible bundle:
 
-- Gemma 3 270M / 1B IT `.litertlm` bundles
-- Gemma 3n E2B / E4B (GPU vision path)
-- Qwen 2.5 instruct `.litertlm` bundles
-- Other community `.litertlm` conversions built for the LiteRT-LM runtime
+- Qwen 2.5 1.5B Instruct - Apache-2.0, no Hugging Face account
+- DeepSeek-R1 Distill Qwen 1.5B - MIT, no account
+- Gemma 4 E2B / E4B - Apache-2.0, no account
+- Gemma 3 1B IT - Gemma Terms, free Hugging Face token required
+- Gemma 3n E2B / E4B - Gemma Terms, manual Hugging Face approval required
+- Any other LiteRT-LM compatible `.litertlm` bundle you import yourself
+
+The catalog pins each file to a commit hash and builds the download URL locally; nothing is fetched
+from a mutable "latest" tag. Gated models reuse the encrypted Hugging Face token from Settings, and
+you must also accept the model license on Hugging Face.
+
+Google AI Edge Gallery keeps its downloads in its own app-specific folder. Android 11+ blocks other
+apps from reading that folder, so **Models -> Google AI Edge Gallery** scans it only where the OS
+allows and otherwise offers the same catalog entries or a SAF import. If you copy a Gallery model to
+`Download` with a computer or a file manager, **Import a .litertlm file** picks it up.
 
 Guidance:
 
-- **64-bit only.** LiteRT-LM 0.18.x ships `arm64-v8a` and `x86_64` native libraries. The Gradle config
+- **64-bit only.** LiteRT-LM 0.20.x ships `arm64-v8a` and `x86_64` native libraries. The Gradle config
   filters ABIs accordingly.
 - **RAM matters.** A 1B model needs roughly several GB of headroom depending on KV cache size and
   backend. Start with a small model on 6–8 GB phones.
@@ -234,7 +247,8 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 
 ### First run
 
-1. Open **Models → Import .litertlm** and pick a model file (copied into private storage).
+1. Open **Models** and tap **Download** on a recommended model, or use **Import .litertlm** to pick
+   a file you already have (copied into private storage).
 2. Select it as the active model.
 3. Open **Chats** and edit a preloaded profile: choose model/backend, thinking budget, optional
    document folder, vision and pin state.
@@ -246,6 +260,9 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
    **Unload RAM** action are visible.
 7. Optional: add a global document folder in **Settings** and press **Reindex now**, or bind a folder
    per chat.
+8. Optional: enable **Settings → Chat memory → Share history across chats**. New warm conversations
+   then start with a size-capped transcript of recent messages from your other chats. The transcript
+   is prefilled into the system prompt and never leaves the device.
 
 ### Backend tips
 

@@ -67,7 +67,7 @@ class DocumentSearchE2ETest {
                     ),
                 ),
             )
-            val indexer = LocalDocIndexer(context, database, DocumentRepository(dao))
+            val indexer = LocalDocIndexer(context, DocumentRepository(dao))
 
             val all = indexer.retrieve("quarterly pricing", limit = 5)
             assertEquals(1, all.size)

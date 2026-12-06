@@ -110,6 +110,46 @@ class ModelStorage(context: Context) {
         }
     }
 
+    suspend fun importFromFile(
+        source: File,
+        onProgress: (bytesCopied: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): LocalModel = withContext(Dispatchers.IO) {
+        require(source.isFile && source.length() > 0L) {
+            "The Gallery model file could not be read."
+        }
+        require(source.name.endsWith(".$MODEL_EXTENSION", ignoreCase = true)) {
+            "Please choose a .litertlm model file."
+        }
+        val target = uniqueTarget(sanitizeFileName(source.name))
+        val partial = File(target.parentFile, "${target.name}.part")
+        val total = source.length()
+        try {
+            source.inputStream().buffered().use { input ->
+                partial.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(256 * 1024)
+                    var copied = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        copied += read
+                        onProgress(copied, total)
+                    }
+                }
+            }
+            if (partial.length() <= 0L) throw IOException("The copied model file is empty.")
+            if (!partial.renameTo(target)) {
+                throw IOException("Could not finalize the imported model file.")
+            }
+            onProgress(target.length(), target.length())
+            LocalModel(target, target.name, target.length())
+        } catch (error: Exception) {
+            partial.delete()
+            target.delete()
+            throw error
+        }
+    }
+
     fun fileForDownload(suggestedName: String): File {
         val safe = sanitizeFileName(suggestedName)
             .let { if (it.endsWith(".$MODEL_EXTENSION", ignoreCase = true)) it else "$it.$MODEL_EXTENSION" }

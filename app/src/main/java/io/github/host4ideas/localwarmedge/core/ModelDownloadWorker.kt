@@ -39,8 +39,11 @@ import io.github.host4ideas.localwarmedge.R
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLDecoder
+import java.net.UnknownHostException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -141,11 +144,19 @@ class ModelDownloadWorker(
             throw cancelled
         } catch (error: Exception) {
             partial.delete()
+            val raw = error.message.orEmpty()
             val message = when {
-                error.message?.contains("401") == true ||
-                    error.message?.contains("403") == true ->
-                    "Access denied (${error.message}). Add a Hugging Face token in Settings."
-                else -> error.message ?: "Download failed."
+                raw.contains("401") || raw.contains("403") ->
+                    "Access denied ($raw). Add a Hugging Face token in Settings, or accept the " +
+                        "model license on Hugging Face."
+                error is UnknownHostException ->
+                    "No network connection. Check Wi-Fi or mobile data and try again."
+                error is SocketTimeoutException ->
+                    "The connection timed out. Check your network and try again."
+                error is SocketException || raw.contains("connection abort", ignoreCase = true) ->
+                    "The connection dropped. Check Wi-Fi and try again."
+                raw.isBlank() -> "Download failed."
+                else -> raw
             }
             Result.failure(workDataOf(KEY_ERROR to message))
         }

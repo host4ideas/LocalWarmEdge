@@ -18,6 +18,8 @@ package io.github.host4ideas.localwarmedge
 import android.Manifest
 import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -79,6 +81,7 @@ class MainFlowE2ETest {
         app.container.settings.setWarmTtl(WarmTtl.FIFTEEN_MINUTES)
         app.container.settings.setPrewarmOnUnlock(false)
         app.container.settings.setPrewarmOnBoot(false)
+        app.container.settings.setShareChatHistory(false)
     }
 
     @Test
@@ -120,6 +123,24 @@ class MainFlowE2ETest {
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.onNodeWithTag("settings_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("ttl_ONE_HOUR").assertIsSelected()
+    }
+
+    @Test
+    fun sharedChatHistorySettingPersists() {
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.onNodeWithTag("settings_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("share_chat_history_switch")
+            .performScrollTo()
+            .assertIsOff()
+        composeRule.onNodeWithTag("share_chat_history_switch").performClick()
+        composeRule.onNodeWithTag("share_chat_history_switch").assertIsOn()
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.onNodeWithTag("share_chat_history_switch")
+            .performScrollTo()
+            .assertIsOn()
     }
 
     @Test

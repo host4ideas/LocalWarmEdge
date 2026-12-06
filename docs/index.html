@@ -63,7 +63,7 @@
           </div>
           <div class="badges">
             <span>Android 8+</span>
-            <span>LiteRT-LM 0.18</span>
+            <span>LiteRT-LM 0.20.1</span>
             <span>Kotlin 2.4</span>
             <span>Glance widgets</span>
             <span>Room + FTS5</span>
@@ -199,10 +199,11 @@
       <div class="wrap code-card reveal">
         <div class="code-head"><span class="dots"><i></i><i></i><i></i></span><span>LiteRtEngineManager.kt</span><span class="code-tag">engine thread</span></div>
         <pre><code><span class="c">// A single executor owns every native call.</span>
+<span class="c">// Optional shared chat memory is merged into this prefilled prompt.</span>
 <span class="k">val</span> conversationConfig = ConversationConfig(
-    systemInstruction = Contents.of(profile.systemPrompt),
+    systemInstruction = Contents.of(systemPromptWithSharedMemory),
     prefillPrefaceOnInit = <span class="n">true</span>, <span class="c">// KV-cache warm-up</span>
-    thinkingConfig = ThinkingConfig(enabled, budget)
+    thinkingConfig = ThinkingConfig(enableThinking = <span class="n">true</span>, budget)
 )
 engine.createConversation(conversationConfig)</code></pre>
       </div>
@@ -296,8 +297,8 @@ engine.createConversation(conversationConfig)</code></pre>
       <div class="wrap build-grid">
         <div class="section-head reveal">
           <div class="eyebrow">Open source &amp; buildable</div>
-          <h2>Bring your own<br />.litertlm.</h2>
-          <p>Clone, build with JDK 17 and SDK 36, import a compatible LiteRT-LM bundle, and pick a profile. Weights are never committed or bundled.</p>
+          <h2>One tap,<br />or bring your own.</h2>
+          <p>Pick a pinned Gemma, Qwen or DeepSeek build in the app, or import any compatible LiteRT-LM bundle. Weights are never committed or bundled.</p>
           <div class="cta-row">
             <a class="btn primary" href="https://github.com/host4ideas/LocalWarmEdge" rel="noopener">Browse the source</a>
             <a class="btn ghost" href="https://github.com/host4ideas/LocalWarmEdge/blob/main/PRIVACY.md" rel="noopener">Privacy policy</a>

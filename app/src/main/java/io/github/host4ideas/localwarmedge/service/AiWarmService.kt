@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
+import io.github.host4ideas.localwarmedge.core.SharedChatContext
 import io.github.host4ideas.localwarmedge.core.WarmTtl
 import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
 import io.github.host4ideas.localwarmedge.engine.EnginePhase
@@ -255,10 +256,15 @@ class AiWarmService : Service() {
                 modelName = model.displayName,
             ),
         )
+        val sharedContext = sharedChatContext(profile.id)
+        if (sharedContext != null) {
+            Log.i(TAG, "Injecting ${sharedContext.length} chars of shared chat context.")
+        }
         val engineProfile = EngineProfile(
             id = profile.id,
             title = profile.title,
             systemPrompt = profile.systemPrompt,
+            sharedContext = sharedContext,
             modelPath = model.file.absolutePath,
             backend = profile.backend,
             thinkingTokenBudget = profile.thinkingTokenBudget,
@@ -271,6 +277,22 @@ class AiWarmService : Service() {
             return null
         }
         return profile
+    }
+
+    /**
+     * Optional cross-chat memory. The transcript is rebuilt whenever a conversation is created, so
+     * a new chat starts with recent context from the user's other chats. It never leaves the
+     * device and is injected into the prefilled system prompt, not into the visible chat history.
+     */
+    private suspend fun sharedChatContext(profileId: Long): String? {
+        if (!app.container.settings.shareChatHistoryValue()) return null
+        return runCatching {
+            val messages = app.container.chatRepository.recentExcluding(profileId, 40)
+            if (messages.isEmpty()) return@runCatching null
+            val titles = app.container.preloadedChatRepository.getAll()
+                .associate { it.id to it.title }
+            SharedChatContext.build(messages, titles)
+        }.getOrNull()
     }
 
     private fun startRequest(

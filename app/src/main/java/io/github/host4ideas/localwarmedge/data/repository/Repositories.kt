@@ -101,6 +101,11 @@ class ChatRepository(
 
     suspend fun recent(profileId: Long, limit: Int = 24): List<ChatMessage> =
         dao.recentForProfile(profileId, limit)
+
+    suspend fun recentExcluding(profileId: Long, limit: Int = 40): List<ChatMessage> =
+        dao.recentExcludingProfile(profileId, limit)
+
+    suspend fun count(profileId: Long): Int = dao.count(profileId)
 }
 
 class DocumentRepository(

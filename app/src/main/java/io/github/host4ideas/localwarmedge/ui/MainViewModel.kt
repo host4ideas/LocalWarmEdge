@@ -22,7 +22,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
+import io.github.host4ideas.localwarmedge.core.CatalogModel
 import io.github.host4ideas.localwarmedge.core.ChatImageStore
+import io.github.host4ideas.localwarmedge.core.GalleryImport
 import io.github.host4ideas.localwarmedge.core.HuggingFaceUrl
 import io.github.host4ideas.localwarmedge.core.ModelDownloadScheduler
 import io.github.host4ideas.localwarmedge.core.ModelDownloadWorker
@@ -36,6 +38,7 @@ import io.github.host4ideas.localwarmedge.service.WarmEvent
 import io.github.host4ideas.localwarmedge.service.WarmPhase
 import io.github.host4ideas.localwarmedge.service.WarmSnapshot
 import io.github.host4ideas.localwarmedge.widget.WidgetUpdater
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -106,6 +109,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     val warmTtl: StateFlow<WarmTtl> = settings.warmTtl
     val prewarmOnUnlock: StateFlow<Boolean> = settings.prewarmOnUnlock
     val prewarmOnBoot: StateFlow<Boolean> = settings.prewarmOnBoot
+    val shareChatHistory: StateFlow<Boolean> = settings.shareChatHistory
     val activeModelPath: StateFlow<String?> = settings.activeModelPath
     val documentFolderUri: StateFlow<String?> = settings.documentFolderUri
 
@@ -124,6 +128,15 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     private val _importProgress = MutableStateFlow<Float?>(null)
     val importProgress: StateFlow<Float?> = _importProgress.asStateFlow()
 
+    private val _galleryInstalled = MutableStateFlow(false)
+    val galleryInstalled: StateFlow<Boolean> = _galleryInstalled.asStateFlow()
+
+    private val _galleryScanning = MutableStateFlow(false)
+    val galleryScanning: StateFlow<Boolean> = _galleryScanning.asStateFlow()
+
+    private val _galleryModels = MutableStateFlow<List<GalleryModelUi>>(emptyList())
+    val galleryModels: StateFlow<List<GalleryModelUi>> = _galleryModels.asStateFlow()
+
     private val _hasToken = MutableStateFlow(false)
     val hasToken: StateFlow<Boolean> = _hasToken.asStateFlow()
 
@@ -140,12 +153,25 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             .map { infos -> infos.firstOrNull().toIndexUi() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IndexUi())
 
+    private val _dismissedDownloadError = MutableStateFlow<String?>(null)
+
     val downloadUi: StateFlow<DownloadUi> =
-        workManager.getWorkInfosForUniqueWorkFlow(ModelDownloadScheduler.WORK_NAME)
-            .map { infos -> infos.firstOrNull().toDownloadUi() }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadUi())
+        combine(
+            workManager.getWorkInfosForUniqueWorkFlow(ModelDownloadScheduler.WORK_NAME),
+            _dismissedDownloadError,
+        ) { infos, dismissed ->
+            val ui = infos.firstOrNull().toDownloadUi()
+            if (ui.error != null && ui.error == dismissed) ui.copy(error = null) else ui
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadUi())
 
     data class LocalModelUi(
+        val path: String,
+        val name: String,
+        val sizeLabel: String,
+        val sizeBytes: Long,
+    )
+
+    data class GalleryModelUi(
         val path: String,
         val name: String,
         val sizeLabel: String,
@@ -364,6 +390,60 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         }
     }
 
+    fun scanGalleryModels() {
+        if (_galleryScanning.value) return
+        _galleryScanning.value = true
+        viewModelScope.launch {
+            try {
+                val installed = withContext(Dispatchers.IO) {
+                    GalleryImport.isInstalled(app)
+                }
+                val found = withContext(Dispatchers.IO) {
+                    runCatching { GalleryImport.scan() }.getOrDefault(emptyList())
+                }
+                _galleryInstalled.value = installed
+                _galleryModels.value = found.map {
+                    GalleryModelUi(
+                        path = it.file.absolutePath,
+                        name = it.displayName,
+                        sizeLabel = ModelStorage.formatBytes(it.sizeBytes),
+                        sizeBytes = it.sizeBytes,
+                    )
+                }
+            } finally {
+                _galleryScanning.value = false
+            }
+        }
+    }
+
+    fun importGalleryModel(model: GalleryModelUi) {
+        viewModelScope.launch {
+            _importingModel.value = true
+            _importProgress.value = null
+            try {
+                val source = File(model.path)
+                val imported = withContext(Dispatchers.IO) {
+                    container.modelStorage.importFromFile(source) { copied, total ->
+                        if (total > 0L) {
+                            _importProgress.value = copied.toFloat() / total.toFloat()
+                        }
+                    }
+                }
+                refreshModels()
+                if (settings.activeModelPathValue() == null) {
+                    settings.setActiveModelPath(imported.file.absolutePath)
+                }
+                _galleryModels.value = _galleryModels.value.filterNot { it.path == model.path }
+                _uiMessages.tryEmit("Imported ${imported.displayName} from Gallery.")
+            } catch (error: Exception) {
+                _uiMessages.tryEmit(error.message ?: "Gallery model import failed.")
+            } finally {
+                _importingModel.value = false
+                _importProgress.value = null
+            }
+        }
+    }
+
     fun selectModel(model: LocalModelUi) {
         settings.setActiveModelPath(model.path)
         val profile = activeProfile.value ?: return
@@ -398,6 +478,25 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     fun setPrewarmOnUnlock(enabled: Boolean) = settings.setPrewarmOnUnlock(enabled)
 
     fun setPrewarmOnBoot(enabled: Boolean) = settings.setPrewarmOnBoot(enabled)
+
+    fun setShareChatHistory(enabled: Boolean) {
+        settings.setShareChatHistory(enabled)
+        val profile = activeProfile.value ?: return
+        viewModelScope.launch {
+            val path = profile.modelPath.takeIf { it.isNotBlank() }
+                ?: settings.activeModelPathValue()
+            if (container.modelStorage.findModel(path) != null) {
+                client.prewarm(profile.id)
+            }
+        }
+        _uiMessages.tryEmit(
+            if (enabled) {
+                "New conversations will include recent context from your other chats."
+            } else {
+                "Cross-chat context disabled."
+            },
+        )
+    }
 
     fun setDocumentFolder(uri: Uri) {
         settings.setDocumentFolderUri(uri.toString())
@@ -442,8 +541,27 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             _uiMessages.tryEmit(error.message ?: "Invalid download URL.")
             return
         }
+        _dismissedDownloadError.value = null
         ModelDownloadScheduler.start(app, validated)
         _uiMessages.tryEmit("Download started. Progress appears here and in the notification.")
+    }
+
+    fun dismissDownloadError() {
+        _dismissedDownloadError.value = downloadUi.value.error
+    }
+
+    fun downloadCatalogModel(model: CatalogModel) {
+        if (model.requiresToken && !_hasToken.value) {
+            _uiMessages.tryEmit(
+                "Add a Hugging Face token in Settings before downloading ${model.name}.",
+            )
+            return
+        }
+        _dismissedDownloadError.value = null
+        ModelDownloadScheduler.start(app, model.downloadUrl, model.fileName)
+        _uiMessages.tryEmit(
+            "Downloading ${model.name}. Progress appears here and in the notification.",
+        )
     }
 
     private suspend fun observeWarmEvents() {

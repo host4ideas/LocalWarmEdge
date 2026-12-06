@@ -115,7 +115,10 @@ bundletool build-apks --bundle app/build/outputs/bundle/release/app-release.aab 
 Then test the **release** build, not only debug:
 
 - [ ] Fresh install; no crash on launch
+- [ ] One-tap catalog download from the model library (open model, no token)
 - [ ] Import a `.litertlm` model from local storage
+- [ ] Enable **Settings → Chat memory**, then verify a new chat recalls a fact from another chat
+- [ ] Gallery card reports installed/not installed and never crashes on Android 11+
 - [ ] Index a SAF folder and confirm the bundled SQLite FTS5 path returns cited snippets
 - [ ] CPU profile works; GPU profile works on a supported device
 - [ ] Pre-warm, TTL unload, notification **Unload RAM**
@@ -177,7 +180,7 @@ for each Play Console language.
 Use the copy-paste blocks in
 [`../store-assets/store-listing.md`](../store-assets/store-listing.md). The English block is the
 canonical source; the `es-ES`, `fr-FR` and `de-DE` blocks are already localized and character-checked.
-Keep the “models are not included” requirement in every language.
+Keep the "models are not bundled" requirement in every language.
 
 #### Release notes
 

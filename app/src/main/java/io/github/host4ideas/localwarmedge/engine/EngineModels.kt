@@ -22,6 +22,7 @@ data class EngineProfile(
     val id: Long,
     val title: String,
     val systemPrompt: String,
+    val sharedContext: String? = null,
     val modelPath: String,
     val backend: InferenceBackend,
     val thinkingTokenBudget: Int,
