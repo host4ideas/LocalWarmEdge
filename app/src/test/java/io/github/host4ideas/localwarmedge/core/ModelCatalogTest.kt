@@ -60,6 +60,21 @@ class ModelCatalogTest {
     }
 
     @Test
+    fun includesCcoreWebCoderAtPinnedRevision() {
+        val ccore = ModelCatalog.byId("ccore-web-coder-4b")
+        assertNotNull(ccore)
+        assertEquals(
+            "https://huggingface.co/litert-community/CCORE-Web-Coder-4B/resolve/" +
+                "db11c07a5b4ecdaa28bafc3b1f9cf1f5af1efba4/" +
+                "CCORE-Web-Coder-4B_int8_kv16384.litertlm",
+            ccore!!.downloadUrl,
+        )
+        assertEquals(4_354_719_744L, ccore.sizeBytes)
+        assertFalse(ccore.requiresToken)
+        assertEquals(12, ccore.minRamGb)
+    }
+
+    @Test
     fun marksOnlyGatedEntries() {
         assertFalse(ModelCatalog.byId("qwen2.5-1.5b-instruct")!!.requiresToken)
         assertFalse(ModelCatalog.byId("deepseek-r1-distill-qwen-1.5b")!!.requiresToken)

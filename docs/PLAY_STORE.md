@@ -184,9 +184,9 @@ Keep the "models are not bundled" requirement in every language.
 
 #### Release notes
 
-Use the localized 3.4 "What's new" copy in
-[`../store-assets/release-notes-3.4.0.md`](../store-assets/release-notes-3.4.0.md). Each block is
-under Play's 500-character limit (376-439 characters); paste the matching language when creating the
+Use the localized 3.4.1 "What's new" copy in
+[`../store-assets/release-notes-3.4.1.md`](../store-assets/release-notes-3.4.1.md). Each block is
+under Play's 500-character limit (302-347 characters); paste the matching language when creating the
 release.
 
 ---

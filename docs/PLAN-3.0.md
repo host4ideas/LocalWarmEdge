@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.4.0 / versionCode 9** (redesigned chat widgets on top of 3.3.1).
+> Current target: **3.4.1 / versionCode 10** (AGPL-3.0 relicensing release).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -719,6 +719,15 @@ Warm and Unload controls.
 - Final release APK installed on `lwe_test`; package reports `versionCode=9`, `versionName=3.4.0`.
 - Localized 3.4 release notes: en 376, es 413, fr 439, de 410 characters.
 
+### 3.4.1 release artifacts
+- Version `3.4.1` / `versionCode 10`; AGPL-3.0-only relicensing release with CCORE Web Coder 4B.
+- Signed AAB SHA-256: `7008BBBC2394B310BF035D4AB203904140C3C14C5B72D8A4E598D2EEC27740FB`.
+- Release APK SHA-256: `67459A12E0851888B50EC2342736270884C0750F46C54C872C9CF4EA112EEDE8`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="10"`, `versionName="3.4.1"`.
+- `testDebugUnitTest`: 67 passed; `lintRelease`: 0 errors / 78 warnings.
+- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v10-signed.aab`.
+- APK and AAB published as GitHub release assets.
+
 ## Cross-cutting test matrix
 
 | Area | JVM | Instrumented | Manual |
@@ -840,3 +849,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-07 | 3.4 widgets | Chat widget defaults to Quick Assistant with selectable chats and direct chat overlay; deck widget opens the app with the chosen chat and adds Warm/Unload |
 | 2026-12-07 | 3.4 E2E | Chat and deck widgets rendered on `lwe_test`; deck Quick Assistant opened the app with that profile selected |
 | 2026-12-07 | 3.4 release | `3.4.0` / `versionCode 9` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v9-signed.aab` |
+| 2026-12-07 | 3.4.1 license release | Relicensed under AGPL-3.0-only; added CCORE Web Coder 4B to the catalog; `3.4.1` / `versionCode 10` APK/AAB published on GitHub |

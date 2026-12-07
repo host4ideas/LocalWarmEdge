@@ -144,6 +144,18 @@ object ModelCatalog {
             license = "Apache-2.0",
         ),
         CatalogModel(
+            id = "ccore-web-coder-4b",
+            name = "CCORE Web Coder 4B",
+            description = "Turns a brief into a single-file React website, slide deck or " +
+                "infographic. 4B, 16K context, Apache-2.0, no token. Best on 12 GB+ flagships.",
+            repoId = "litert-community/CCORE-Web-Coder-4B",
+            fileName = "CCORE-Web-Coder-4B_int8_kv16384.litertlm",
+            revision = "db11c07a5b4ecdaa28bafc3b1f9cf1f5af1efba4",
+            sizeBytes = 4_354_719_744L,
+            minRamGb = 12,
+            license = "Apache-2.0",
+        ),
+        CatalogModel(
             id = "gemma-3n-e4b",
             name = "Gemma 3n E4B",
             description = "The largest catalog option. Multimodal preview with text chat " +

@@ -68,7 +68,7 @@ Cold starts are for coffee.
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
 | **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
 | **Zero telemetry** | No analytics, crash reporting, ads or account. Network features (downloads, skills, MCP, remote AI, LAN preview) are off by default and user-started. |
-| **Tests** | 66 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping and RAM limits; instrumented Compose/FTS5 E2E tests. |
+| **Tests** | 67 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping and RAM limits; instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -176,6 +176,7 @@ compatible bundle:
 - Qwen 2.5 1.5B Instruct - Apache-2.0, no Hugging Face account
 - DeepSeek-R1 Distill Qwen 1.5B - MIT, no account
 - Gemma 4 E2B / E4B - Apache-2.0, no account
+- CCORE Web Coder 4B - Apache-2.0, no account; single-file React/HTML coding, 16K context, 12 GB+ RAM
 - Gemma 3 1B IT - Gemma Terms, free Hugging Face token required
 - Gemma 3n E2B / E4B - Gemma Terms, manual Hugging Face approval required
 - Any other LiteRT-LM compatible `.litertlm` bundle you import yourself
