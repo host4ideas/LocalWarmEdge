@@ -103,6 +103,8 @@ import io.github.host4ideas.localwarmedge.ui.components.WarmDot
 import io.github.host4ideas.localwarmedge.ui.components.WarmStatusPill
 import io.github.host4ideas.localwarmedge.ui.theme.CodeTextStyle
 import io.github.host4ideas.localwarmedge.ui.theme.LocalWarmEdgeTheme
+import io.github.host4ideas.localwarmedge.widget.WidgetSelection
+import io.github.host4ideas.localwarmedge.widget.WidgetUpdater
 import kotlinx.coroutines.delay
 
 /**
@@ -150,6 +152,12 @@ class QuickOverlayActivity : ComponentActivity() {
             }
         }
 
+        if (chatId > 0L) {
+            (application as LocalWarmEdgeApp).container.settings.setActiveProfileId(chatId)
+            WidgetSelection.setSelectedChatId(this, chatId)
+            WidgetUpdater.updateAsync(this)
+        }
+
         setContent {
             LocalWarmEdgeTheme {
                 QuickOverlayScreen(
@@ -175,7 +183,10 @@ class QuickOverlayActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        if (!isSpecialMode) warmClient.disconnect()
+        if (!isSpecialMode) {
+            WidgetUpdater.updateAsync(this)
+            warmClient.disconnect()
+        }
         super.onStop()
     }
 

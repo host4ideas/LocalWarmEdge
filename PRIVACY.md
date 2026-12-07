@@ -43,7 +43,7 @@ you configure have their own privacy policies.
 
 ## Widgets
 
-The chat transcript widget shows the latest messages of the active profile on your home screen. Your
+The chat widget shows the latest messages of the selected preloaded chat on your home screen. Your
 launcher and any device user who can see the screen may be able to read them. Use the chat widget
 only on a home screen you are comfortable exposing the transcript on.
 

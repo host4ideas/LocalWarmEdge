@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.3.1 / versionCode 8** (notification hotfix on top of 3.3.0).
+> Current target: **3.4.0 / versionCode 9** (redesigned chat widgets on top of 3.3.1).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -39,6 +39,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 | P11 | Bundled Device actions skill | DONE | P4 | `/device-actions` skill seeded from assets, registry entry added, ten action types validated and confirmation-gated; verified on the emulator by opening Android Settings from a local model JSON action; 63 JVM tests. |
 | P12 | Termux coding terminal with Ask/Auto | DONE | P7 | `/code` multi-step agent runs commands in a Termux project through `RUN_COMMAND`; Ask approval and Auto execution verified end-to-end; 66 JVM tests. |
 | P13 | Model download notification permission | DONE | P9 | Android 13+ permission is requested when a download starts; verified system prompt and active foreground notification on `lwe_test`. |
+| P14 | Chat widget redesign | DONE | P8 | Chat widget defaults to Quick Assistant, shows recent messages and selectable preloaded chats; deck widget opens the app with the chosen chat and adds Warm/Unload. |
 
 ## 3.0 delivery scope
 
@@ -675,6 +676,49 @@ notification, even though the download itself worked.
 - `lintRelease`: 0 errors / 77 warnings; `connectedDebugAndroidTest`: 6 passed.
 - Localized 3.3.1 release notes: en 366, es 359, fr 368, de 357 characters.
 
+## P14 - Chat widget redesign
+
+**Status:** DONE - 2026-12-07
+
+### Goal
+Make the chat widget feel like a small chat with a selectable preloaded chat (Quick Assistant by
+default), and make the deck widget a direct launcher with one button per pinned preloaded chat plus
+Warm and Unload controls.
+
+### Work
+- `ChatTranscriptWidget` now resolves the selected widget chat from `WidgetSelection`, falling back
+  to a profile titled **Quick Assistant**, then the active profile, then the first profile.
+- Added a 2x2 selector for up to four preloaded chats. The selected chat is highlighted; tapping a
+  chip opens the translucent keyboard overlay for that chat. The widget shows the selected chat's
+  last three messages.
+- Added **Chat** and **Open app** actions. Chat opens `QuickOverlayActivity`; Open app opens
+  `MainActivity` with the same profile selected.
+- `PreloadedChatDeckWidget` is now 4x3, with up to four pinned chat buttons plus **Warm** and
+  **Unload**. Tapping a chat opens the full app with `MainActivity.EXTRA_CHAT_ID`.
+- `MainActivity` handles `EXTRA_CHAT_ID` in `onCreate` and `onNewIntent`; `MainViewModel.selectProfile`
+  persists the widget selection and refreshes widgets.
+- `QuickOverlayActivity` persists the selected widget chat and active profile when opened with a
+  chat id. `WidgetIntents.openApp` and `WidgetSelection` were added.
+- Widget descriptions and README were updated. The deck widget target size changed from 4x2 to 4x3.
+
+### Acceptance
+- The chat widget defaults to Quick Assistant and shows the four starter chats as selectable chips.
+- Tapping a deck chat opens the app with that preloaded chat selected (verified on `lwe_test`).
+- The chat widget and deck widget render with the new layouts on the launcher.
+- Warm/Unload are present on the deck; the chat widget has direct Chat and Open app actions.
+- 66 JVM tests pass; lint and connected tests are run for the 3.4 release bundle.
+
+### 3.4 release artifacts
+- Version `3.4.0` / `versionCode 9`.
+- Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
+  (SHA-256 `7F0985DA4422835943653E81F3DA11765CDE440B23F7E367D617810BF62F8D43`), copied to
+  `C:\Users\Felix\AndroidKeys\localwarmedge-v9-signed.aab`.
+- Release APK SHA-256: `417EA95478E6B05B04E6794FE5D0296AB91916D7DC6E93805A1D7B9545BF96C2`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="9"`, `versionName="3.4.0"`.
+- `lintRelease`: 0 errors / 78 warnings; `connectedDebugAndroidTest`: 6 passed.
+- Final release APK installed on `lwe_test`; package reports `versionCode=9`, `versionName=3.4.0`.
+- Localized 3.4 release notes: en 376, es 413, fr 439, de 410 characters.
+
 ## Cross-cutting test matrix
 
 | Area | JVM | Instrumented | Manual |
@@ -689,7 +733,8 @@ notification, even though the download itself worked.
 | Remote AI | SSE/URL/auth | Mock server | One real endpoint |
 | Coding terminal | Safety/path/protocol parsing | Compose mode switch | Termux RUN_COMMAND, Ask/Auto E2E |
 | Download notifications | Permission gate | - | Android 15 permission dialog + active notification |
-| Chat widget | - | - | Launcher/resize/update |
+| Chat widget | Selection fallback | - | Quick Assistant default, 2x2 selector, direct Chat |
+| Preloaded deck | - | - | 4x3 layout, app open with selected chat, Warm/Unload |
 
 ## 3.2 verification evidence
 
@@ -737,6 +782,19 @@ dialog and cross-model handoff path are implemented and tested.
 | Notification content | Foreground notification title `Downloading .litertlm model`, text updated with progress |
 | Denial path | Code still starts the download and emits the "Notifications are off" snackbar; not re-run after the emulator permission controller ANR |
 
+## 3.4 verification evidence
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest` | 66 tests, 0 failed |
+| `lintRelease` | 0 errors / 78 warnings |
+| `connectedDebugAndroidTest` | 6 tests, 0 failed on `lwe_test` |
+| Chat widget render | Quick Assistant selected by default; four preloaded-chat chips; Chat/Open app footer |
+| Chat widget layout | 2x2 selector with full titles, recent-message area and direct chat overlay action |
+| Deck widget render | Four pinned chat buttons plus Warm and Unload |
+| Deck chat action | Tapping Quick Assistant opened `MainActivity` with the Quick Assistant profile selected |
+| Release | `3.4.0` / `versionCode 9`; signed AAB with `debugSymbolLevel = FULL`; `jarsigner` and `bundletool` verified |
+
 ## Risks and mitigations
 
 1. **RAM for parallel models.** Default concurrency 2; per-model RAM estimates; sequential fallback;
@@ -779,3 +837,6 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-07 | 3.3 release | `3.3.0` / `versionCode 7` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v7-signed.aab` |
 | 2026-12-07 | 3.3.1 download notification hotfix | Request Android 13+ notification permission when a model download starts; verified prompt and foreground notification on `lwe_test` |
 | 2026-12-07 | 3.3.1 release | `3.3.1` / `versionCode 8` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v8-signed.aab` |
+| 2026-12-07 | 3.4 widgets | Chat widget defaults to Quick Assistant with selectable chats and direct chat overlay; deck widget opens the app with the chosen chat and adds Warm/Unload |
+| 2026-12-07 | 3.4 E2E | Chat and deck widgets rendered on `lwe_test`; deck Quick Assistant opened the app with that profile selected |
+| 2026-12-07 | 3.4 release | `3.4.0` / `versionCode 9` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v9-signed.aab` |

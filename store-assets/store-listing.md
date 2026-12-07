@@ -29,8 +29,8 @@ Warm on-device AI, subagents, skills, MCP, widgets and private search.
 ```text
 LocalWarmEdge keeps a local AI model warm in RAM, so your next question opens without the usual cold start. Download a recommended model in one tap or import your own .litertlm file, then chat privately on your phone — even offline.
 
-NEW IN 3.3
-• Coding terminal — /code runs a Termux-based coding agent that can read, write, build and test code in a project folder; choose Ask (approve each task) or Auto mode.
+NEW IN 3.4
+• Chat widgets — choose a preloaded chat in the chat widget or open one from the deck; the deck also has Warm and Unload. /code still runs the Termux coding agent with Ask/Auto modes.
 • Tools tab — one place for subagents, local model handoffs, skills, MCP servers, remote AI and a LAN preview server.
 • Parallel subagents — /parallel runs two independent local model tasks and returns both answers; low-RAM devices run them sequentially.
 • Model handoffs — /handoff executes a second installed model, including MobileActions-270M for confirmed device actions (open app, URL, settings or share text).
@@ -86,8 +86,8 @@ IA local en RAM, subagentes, skills, MCP, widgets y búsqueda privada.
 ```text
 LocalWarmEdge mantiene un modelo de IA local cargado en RAM para que tu próxima pregunta se abra sin el arranque en frío habitual. Descarga un modelo recomendado con un toque o importa tu propio archivo .litertlm y conversa en privado en tu teléfono, incluso sin conexión.
 
-NOVEDADES DE LA 3.3
-• Terminal de código: /code ejecuta un agente Termux que lee, escribe, compila y prueba código; elige Ask (aprobar cada tarea) o Auto.
+NOVEDADES DE LA 3.4
+• Widgets de chat: elige una conversación precargada en el widget o abre una desde el deck, que incluye Warm y Unload. /code sigue disponible con modos Ask/Auto.
 • Subagentes en paralelo: /parallel ejecuta dos tareas locales independientes y devuelve ambas respuestas; en equipos con poca RAM se ejecutan en secuencia.
 • Handoff: /handoff ejecuta un segundo modelo instalado, incluido MobileActions-270M para acciones confirmadas (abrir app, URL, ajustes o compartir texto).
 • Orquestación automática: interruptores opcionales permiten que el modelo inicie subagentes o use el modelo secundario sin /parallel ni /handoff; las acciones del dispositivo siguen necesitando confirmación.
@@ -142,8 +142,8 @@ IA locale en RAM, sous-agents, skills, MCP, widgets et recherche privée.
 ```text
 LocalWarmEdge garde un modèle d'IA local chargé en RAM pour que votre prochaine question s'ouvre sans le démarrage à froid habituel. Téléchargez un modèle recommandé en un geste ou importez votre propre fichier .litertlm, puis discutez en privé sur votre téléphone, même hors ligne.
 
-NOUVEAUTÉS DE LA 3.3
-• Terminal de code : /code lance un agent Termux qui lit, écrit, compile et teste du code ; choisissez Ask ou Auto.
+NOUVEAUTÉS DE LA 3.4
+• Widgets : choisissez un chat dans le widget ou ouvrez-le du deck, avec Warm/Unload. /code reste en mode Ask/Auto.
 • Sous-agents parallèles : /parallel lance deux tâches locales indépendantes et renvoie les deux réponses ; sur un appareil à faible RAM, elles s'exécutent en séquence.
 • Handoff : /handoff exécute un second modèle installé, dont MobileActions-270M pour des actions confirmées (ouvrir une app, une URL, les réglages ou partager du texte).
 • Orchestration automatique : le modèle peut lancer des sous-agents ou le second modèle sans commande ; les actions demandent confirmation.
@@ -198,8 +198,8 @@ Lokale KI im RAM, Subagenten, Skills, MCP, Widgets und private Suche.
 ```text
 LocalWarmEdge hält ein lokales KI-Modell im RAM warm, damit Ihre nächste Frage ohne den üblichen Kaltstart sofort beantwortet wird. Laden Sie ein empfohlenes Modell mit einem Tipp herunter oder importieren Sie Ihre eigene .litertlm-Datei und chatten Sie privat auf Ihrem Smartphone – auch offline.
 
-NEU IN 3.3
-• Coding-Terminal: /code startet einen Termux-Agenten, der Code liest, schreibt, baut und testet; wählen Sie Ask (jede Aufgabe bestätigen) oder Auto.
+NEU IN 3.4
+• Chat-Widgets: Chat im Widget wählen oder im Deck öffnen; das Deck bietet Warm und Unload. /code bleibt mit Ask/Auto verfügbar.
 • Parallele Subagenten: /parallel startet zwei unabhängige lokale Aufgaben und liefert beide Antworten; bei wenig RAM laufen sie nacheinander.
 • Modell-Handoff: /handoff führt ein zweites installiertes Modell aus, darunter MobileActions-270M für bestätigte Geräteaktionen (App, URL, Einstellungen öffnen oder Text teilen).
 • Automatische Orchestrierung: Optionale Schalter lassen das Modell Subagenten starten oder das Zweitmodell ohne /parallel oder /handoff ausführen; Geräteaktionen brauchen weiterhin Bestätigung.

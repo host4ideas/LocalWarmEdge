@@ -19,7 +19,6 @@ import android.content.Context
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.Button
@@ -54,15 +53,17 @@ import androidx.glance.unit.ColorProvider
 import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
 import io.github.host4ideas.localwarmedge.data.db.ChatMessage
 import io.github.host4ideas.localwarmedge.data.db.ChatRole
+import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
+import io.github.host4ideas.localwarmedge.service.WarmSnapshot
 import io.github.host4ideas.localwarmedge.service.WarmStatusStore
 import io.github.host4ideas.localwarmedge.ui.QuickOverlayActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 4x4 conversation widget. Android app widgets cannot host an editable text field, so the Reply
- * action opens the translucent overlay with the keyboard focused; the widget still shows the real
- * transcript and stays warm.
+ * 4x4 chat widget. It follows the last preloaded chat selected in the app or from the widget and
+ * shows that chat's recent messages. Android app widgets cannot host an editable text field, so
+ * "Chat" opens the translucent, keyboard-focused overlay instead of the full app.
  */
 class ChatTranscriptWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
@@ -72,28 +73,40 @@ class ChatTranscriptWidget : GlanceAppWidget() {
         val snapshot = WarmStatusStore(context).read()
         val data = withContext(Dispatchers.IO) {
             runCatching {
-                val activeId = app.container.settings.activeProfileIdValue()
-                val profile = app.container.preloadedChatRepository.get(activeId)
-                    ?: app.container.preloadedChatRepository.first()
-                val messages = profile?.let {
-                    app.container.chatRepository.recent(it.id, 4).asReversed()
+                val all = app.container.preloadedChatRepository.getAll()
+                val selectedId = WidgetSelection.selectedChatId(context)
+                val selected = all.firstOrNull { it.id == selectedId }
+                    ?: all.firstOrNull { it.title.equals("Quick Assistant", ignoreCase = true) }
+                    ?: app.container.preloadedChatRepository.get(
+                        app.container.settings.activeProfileIdValue(),
+                    )
+                    ?: all.firstOrNull()
+                val choices = (listOfNotNull(selected) + all.filter { it.isPinned } + all)
+                    .distinctBy { it.id }
+                    .take(4)
+                val messages = selected?.let {
+                    app.container.chatRepository.recent(it.id, 3).asReversed()
                 }.orEmpty()
-                profile to messages
-            }.getOrDefault(null to emptyList())
+                WidgetChatData(selected, choices, messages)
+            }.getOrDefault(WidgetChatData(null, emptyList(), emptyList()))
         }
         provideContent {
             GlanceTheme(colors = chatWidgetTheme()) {
                 ChatContent(
                     context = context,
                     snapshot = snapshot,
-                    profileTitle = data.first?.title ?: "No chat selected",
-                    profileId = data.first?.id,
-                    messages = data.second,
+                    data = data,
                 )
             }
         }
     }
 }
+
+private data class WidgetChatData(
+    val profile: PreloadedChat?,
+    val choices: List<PreloadedChat>,
+    val messages: List<ChatMessage>,
+)
 
 class ChatTranscriptWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = ChatTranscriptWidget()
@@ -121,11 +134,20 @@ private fun chatWidgetTheme() = MaterialColorProviders(
 @Composable
 private fun ChatContent(
     context: Context,
-    snapshot: io.github.host4ideas.localwarmedge.service.WarmSnapshot,
-    profileTitle: String,
-    profileId: Long?,
-    messages: List<ChatMessage>,
+    snapshot: WarmSnapshot,
+    data: WidgetChatData,
 ) {
+    val selected = data.profile
+    val selectedId = selected?.id
+    val chatAction = actionStartActivity(
+        if (selectedId != null) {
+            WidgetIntents.quickOverlay(context, selectedId, QuickOverlayActivity.MODE_PROMPT)
+        } else {
+            WidgetIntents.openApp(context)
+        },
+    )
+    val openAction = actionStartActivity(WidgetIntents.openApp(context, selectedId))
+
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(WidgetPalette.Background))
@@ -143,7 +165,7 @@ private fun ChatContent(
             ) {}
             Spacer(GlanceModifier.width(7.dp))
             Text(
-                text = profileTitle,
+                text = selected?.title ?: "No chat selected",
                 style = TextStyle(
                     color = ColorProvider(WidgetPalette.TextPrimary),
                     fontSize = 13.sp,
@@ -161,52 +183,154 @@ private fun ChatContent(
                 ),
             )
         }
-        Spacer(GlanceModifier.height(8.dp))
-        if (messages.isEmpty()) {
-            Text(
-                text = "No messages yet. Tap Reply to start a warm chat.",
-                style = TextStyle(color = ColorProvider(WidgetPalette.TextSecondary), fontSize = 11.sp),
-                maxLines = 3,
-            )
-        } else {
-            messages.forEach { message ->
-                val isUser = message.role == ChatRole.USER
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth().padding(bottom = 5.dp),
-                    horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
-                ) {
-                    Text(
-                        text = (if (isUser) "You · " else "AI · ") +
-                            message.content.replace('\n', ' ').take(90),
-                        style = TextStyle(
-                            color = ColorProvider(
-                                if (isUser) WidgetPalette.Ember else WidgetPalette.TextPrimary,
-                            ),
-                            fontSize = 10.sp,
-                        ),
-                        maxLines = 2,
-                    )
+
+        if (data.choices.isNotEmpty()) {
+            Spacer(GlanceModifier.height(7.dp))
+            if (data.choices.size <= 2) {
+                Row(modifier = GlanceModifier.fillMaxWidth()) {
+                    data.choices.forEachIndexed { index, chat ->
+                        if (index > 0) Spacer(GlanceModifier.width(4.dp))
+                        ChatChoiceChip(
+                            chat = chat,
+                            selected = chat.id == selectedId,
+                            modifier = GlanceModifier.defaultWeight(),
+                        )
+                    }
+                }
+            } else {
+                Column(modifier = GlanceModifier.fillMaxWidth()) {
+                    Row(modifier = GlanceModifier.fillMaxWidth()) {
+                        data.choices.getOrNull(0)?.let { chat ->
+                            ChatChoiceChip(
+                                chat = chat,
+                                selected = chat.id == selectedId,
+                                modifier = GlanceModifier.defaultWeight(),
+                            )
+                        }
+                        if (data.choices.size > 1) Spacer(GlanceModifier.width(4.dp))
+                        data.choices.getOrNull(1)?.let { chat ->
+                            ChatChoiceChip(
+                                chat = chat,
+                                selected = chat.id == selectedId,
+                                modifier = GlanceModifier.defaultWeight(),
+                            )
+                        }
+                    }
+                    if (data.choices.size > 2) {
+                        Spacer(GlanceModifier.height(4.dp))
+                        Row(modifier = GlanceModifier.fillMaxWidth()) {
+                            data.choices.getOrNull(2)?.let { chat ->
+                                ChatChoiceChip(
+                                    chat = chat,
+                                    selected = chat.id == selectedId,
+                                    modifier = GlanceModifier.defaultWeight(),
+                                )
+                            }
+                            if (data.choices.size > 3) Spacer(GlanceModifier.width(4.dp))
+                            data.choices.getOrNull(3)?.let { chat ->
+                                ChatChoiceChip(
+                                    chat = chat,
+                                    selected = chat.id == selectedId,
+                                    modifier = GlanceModifier.defaultWeight(),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+
+        Spacer(GlanceModifier.height(7.dp))
+
+        Column(modifier = GlanceModifier.fillMaxWidth()) {
+            if (data.messages.isEmpty()) {
+                Text(
+                    text = if (selected == null) {
+                        "Create a preloaded chat in LocalWarmEdge first."
+                    } else {
+                        "No messages yet. Tap Chat to start a warm conversation."
+                    },
+                    style = TextStyle(
+                        color = ColorProvider(WidgetPalette.TextSecondary),
+                        fontSize = 11.sp,
+                    ),
+                    maxLines = 3,
+                )
+            } else {
+                data.messages.forEach { message ->
+                    val isUser = message.role == ChatRole.USER
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth().padding(bottom = 5.dp),
+                        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
+                    ) {
+                        Text(
+                            text = (if (isUser) "You: " else "AI: ") +
+                                message.content.replace('\n', ' ').take(90),
+                            style = TextStyle(
+                                color = ColorProvider(
+                                    if (isUser) WidgetPalette.Ember else WidgetPalette.TextPrimary,
+                                ),
+                                fontSize = 10.sp,
+                            ),
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(GlanceModifier.defaultWeight())
+
         Row(modifier = GlanceModifier.fillMaxWidth()) {
             CompactWidgetButton(
-                text = "Reply",
+                text = "Chat",
                 modifier = GlanceModifier.defaultWeight().height(34.dp),
-                onClick = actionStartActivity(
-                    WidgetIntents.quickOverlay(context, profileId, QuickOverlayActivity.MODE_PROMPT),
-                ),
+                emphasized = true,
+                onClick = chatAction,
             )
             Spacer(GlanceModifier.width(6.dp))
             CompactWidgetButton(
-                text = "Open",
+                text = "Open app",
                 modifier = GlanceModifier.defaultWeight().height(34.dp),
-                onClick = actionStartActivity(
-                    WidgetIntents.quickOverlay(context, profileId, QuickOverlayActivity.MODE_PROMPT),
-                ),
+                onClick = openAction,
             )
         }
+    }
+}
+
+@Composable
+private fun ChatChoiceChip(
+    chat: PreloadedChat,
+    selected: Boolean,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    val context = LocalContext.current
+    Box(
+        modifier = modifier
+            .height(28.dp)
+            .background(
+                ColorProvider(if (selected) WidgetPalette.Ember else WidgetPalette.Card),
+            )
+            .cornerRadius(9.dp)
+            .clickable(
+                actionStartActivity(
+                    WidgetIntents.quickOverlay(context, chat.id, QuickOverlayActivity.MODE_PROMPT),
+                ),
+            )
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = chat.title,
+            style = TextStyle(
+                color = ColorProvider(
+                    if (selected) WidgetPalette.Background else WidgetPalette.TextSecondary,
+                ),
+                fontSize = 9.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            ),
+            maxLines = 1,
+        )
     }
 }
 
@@ -214,6 +338,7 @@ private fun ChatContent(
 private fun CompactWidgetButton(
     text: String,
     modifier: GlanceModifier = GlanceModifier,
+    emphasized: Boolean = false,
     onClick: androidx.glance.action.Action,
 ) {
     Button(
@@ -221,8 +346,12 @@ private fun CompactWidgetButton(
         modifier = modifier,
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
-            backgroundColor = ColorProvider(WidgetPalette.Ember),
-            contentColor = ColorProvider(WidgetPalette.Background),
+            backgroundColor = ColorProvider(
+                if (emphasized) WidgetPalette.Ember else WidgetPalette.CardPressed,
+            ),
+            contentColor = ColorProvider(
+                if (emphasized) WidgetPalette.Background else WidgetPalette.TextPrimary,
+            ),
         ),
         style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium),
     )

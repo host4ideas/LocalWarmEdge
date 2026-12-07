@@ -15,6 +15,7 @@
  */
 package io.github.host4ideas.localwarmedge
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -39,6 +40,13 @@ class MainActivity : ComponentActivity() {
                 MainScreen(viewModel)
             }
         }
+        handleChatIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleChatIntent(intent)
     }
 
     override fun onStart() {
@@ -50,5 +58,15 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         warmClient.disconnect()
         super.onStop()
+    }
+
+    private fun handleChatIntent(intent: Intent?) {
+        val chatId = intent?.getLongExtra(EXTRA_CHAT_ID, -1L) ?: return
+        if (chatId > 0L) viewModel.selectProfile(chatId)
+        intent.removeExtra(EXTRA_CHAT_ID)
+    }
+
+    companion object {
+        const val EXTRA_CHAT_ID = "extra_chat_id"
     }
 }

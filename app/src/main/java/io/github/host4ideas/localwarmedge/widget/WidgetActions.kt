@@ -19,6 +19,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.glance.appwidget.updateAll
+import io.github.host4ideas.localwarmedge.MainActivity
 import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
 import io.github.host4ideas.localwarmedge.service.WarmPhase
 import io.github.host4ideas.localwarmedge.service.WarmSnapshot
@@ -63,6 +64,22 @@ fun PreloadedChat.widgetSubtitle(): String = when {
     else -> "GPU · fast chat"
 }
 
+object WidgetSelection {
+    private const val PREFS = "widget_selection"
+    private const val KEY_CHAT_ID = "chat_id"
+
+    fun selectedChatId(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_CHAT_ID, 0L)
+
+    fun setSelectedChatId(context: Context, chatId: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_CHAT_ID, chatId)
+            .apply()
+    }
+}
+
 object WidgetIntents {
     fun quickOverlay(
         context: Context,
@@ -72,6 +89,15 @@ object WidgetIntents {
         if (chatId != null) putExtra(QuickOverlayActivity.EXTRA_CHAT_ID, chatId)
         putExtra(QuickOverlayActivity.EXTRA_MODE, mode)
     }
+
+    /** Opens the full app with the requested preloaded chat selected. */
+    fun openApp(context: Context, chatId: Long? = null): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            if (chatId != null && chatId > 0L) {
+                putExtra(MainActivity.EXTRA_CHAT_ID, chatId)
+            }
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
 }
 
 object WidgetUpdater {

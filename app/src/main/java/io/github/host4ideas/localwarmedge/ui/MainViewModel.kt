@@ -53,6 +53,7 @@ import io.github.host4ideas.localwarmedge.rag.DocumentIndexWorker
 import io.github.host4ideas.localwarmedge.service.WarmEvent
 import io.github.host4ideas.localwarmedge.service.WarmPhase
 import io.github.host4ideas.localwarmedge.service.WarmSnapshot
+import io.github.host4ideas.localwarmedge.widget.WidgetSelection
 import io.github.host4ideas.localwarmedge.widget.WidgetUpdater
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -300,6 +301,8 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             return
         }
         settings.setActiveProfileId(profileId)
+        WidgetSelection.setSelectedChatId(app, profileId)
+        WidgetUpdater.updateAsync(app)
         viewModelScope.launch {
             val profile = container.preloadedChatRepository.get(profileId) ?: return@launch
             val path = profile.modelPath.takeIf { it.isNotBlank() }

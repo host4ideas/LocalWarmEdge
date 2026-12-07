@@ -52,7 +52,7 @@ Cold starts are for coffee.
 | **Preloaded chat profiles** | Room-backed templates with title, system prompt, model path, GPU/CPU backend, thinking-token budget, optional SAF folder, vision toggle and pin state. |
 | **Optional shared chat memory** | `Settings -> Chat memory` can prefill a bounded transcript of recent messages from the user's other chats into every warm conversation. The transcript stays on-device, is capped in size, and is never added to the visible chat. |
 | **KV-cache prefill** | `ConversationConfig(prefillPrefaceOnInit = true)` so the preface/system prompt is evaluated during pre-warm, not on first prompt. |
-| **Three Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload), 4×2 Preloaded Chat Deck (up to four pinned chats) and a resizable chat-transcript widget with Reply/Open. |
+| **Three Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload), 4×3 Preloaded Chat Deck (pinned chat shortcuts plus Warm/Unload; a chat tap opens it in the app) and a resizable chat widget with preloaded-chat selection, recent messages, direct Chat and Open app actions. |
 | **Quick overlay** | Bottom-sheet Compose UI with auto-focus, speech recognition, streaming tokens, reasoning channel, source count, stop and “open full app”. |
 | **Subagents** | `Tools → Allow manual subagents`; `/parallel task one || task two` runs two independent one-shot local models. **Automatic subagents** lets the model choose this path without a slash command. Concurrency is 2 on 6 GB+ devices and 1 on low-RAM devices. |
 | **Model handoff** | `/handoff prompt` runs the selected secondary model. **Automatic model handoff** lets the model choose it for device actions or specialized work. Built-in catalog entry `MobileActions-270M` (gated) can propose JSON device actions; only an allow-list is executable and every action requires confirmation. |
@@ -76,7 +76,7 @@ Cold starts are for coffee.
 
 ```mermaid
 flowchart LR
-  W["Glance widgets<br/>4×1 Quick AI · 4×2 Chat Deck · Chat transcript"]
+  W["Glance widgets<br/>4×1 Quick AI · 4×3 Chat Deck · Chat selector"]
   O["QuickOverlayActivity<br/>translucent bottom sheet"]
   M["MainActivity<br/>Compose Material 3"]
   C["WarmServiceClient<br/>binder + SharedFlow"]
@@ -156,7 +156,7 @@ LocalWarmEdge/
 │   ├── rag/                           # chunker, PDF extractor, indexer, worker, retriever
 │   ├── service/AiWarmService.kt       # warm daemon, TTL, notification, binder
 │   ├── service/WarmServiceClient.kt
-│   ├── widget/                        # Glance 4×1 + 4×2 widgets, intents, updater
+│   ├── widget/                        # Glance 4×1 + 4×3 widgets, intents, updater
 │   └── ui/                            # Compose screens, quick overlay, ViewModels, theme
 ├── app/src/test/                      # JVM unit tests
 ├── app/src/androidTest/               # Compose E2E + FTS5 E2E
@@ -263,9 +263,10 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 4. Tap the warm pill in the top bar or the **Warm** button on the 4×1 widget.
 5. Long-press the home screen → Widgets → LocalWarmEdge, then add:
    - **Quick AI Bar (4×1)** — status dot, Search Docs, Ask, Warm/Unload.
-   - **Preloaded Chat Deck (4×2)** — up to four pinned chats.
-   - **Chat with LocalWarmEdge** — live transcript; **Reply** opens the warm overlay with the
-     keyboard focused.
+   - **Preloaded Chat Deck (4×3)** — up to four pinned chat shortcuts plus **Warm** and **Unload**;
+     tapping a chat opens the app with that profile selected.
+   - **Chat with LocalWarmEdge** — choose a preloaded chat (Quick Assistant by default), see its
+     recent messages, and use **Chat** to open the warm keyboard overlay without the full app.
 6. Optional: open **Tools** to enable manual or automatic subagents/handoffs, configure the coding
    terminal, pick a secondary model, install skills, connect an MCP server, add a remote AI endpoint
    or start the LAN preview server.
@@ -347,7 +348,7 @@ returns stdout, stderr and the exit code through its `RUN_COMMAND` result files.
 - The coding terminal runs commands only in a project folder the user selects. Termux is a separate
   app; its own permissions and privacy policy apply. Auto mode is opt-in and can be switched to Ask
   or Off at any time.
-- The chat transcript widget shows the active chat's last messages on the home screen. The launcher
+- The chat widget shows the selected preloaded chat's last messages on the home screen. The launcher
   can read them; use it only on a home screen where that is acceptable.
 - See [PRIVACY.md](PRIVACY.md) for the store-ready privacy policy.
 
