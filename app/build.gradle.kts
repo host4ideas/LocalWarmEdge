@@ -54,8 +54,8 @@ android {
         applicationId = "ai.host4ideas.localwarmedge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "3.3.0"
+        versionCode = 8
+        versionName = "3.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // LiteRT-LM 0.18.x ships native libraries for 64-bit targets only.

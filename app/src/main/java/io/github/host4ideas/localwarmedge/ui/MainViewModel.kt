@@ -1357,6 +1357,10 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         _uiMessages.tryEmit("Hugging Face token removed.")
     }
 
+    fun showMessage(message: String) {
+        if (message.isNotBlank()) _uiMessages.tryEmit(message)
+    }
+
     fun startDownload(url: String) {
         val validated = try {
             HuggingFaceUrl.validate(url)

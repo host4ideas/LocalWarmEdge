@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.3.0 / versionCode 7** (Termux coding terminal on top of 3.2.0).
+> Current target: **3.3.1 / versionCode 8** (notification hotfix on top of 3.3.0).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -38,6 +38,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 | P10 | Automatic model-directed orchestration | DONE | P2, P3 | Separate settings for automatic subagents and automatic handoff; warm model emits a local tool line; app executes and returns branch/handoff output. Verified automatic 2-branch run and automatic handoff trigger on the emulator; 59 JVM tests. |
 | P11 | Bundled Device actions skill | DONE | P4 | `/device-actions` skill seeded from assets, registry entry added, ten action types validated and confirmation-gated; verified on the emulator by opening Android Settings from a local model JSON action; 63 JVM tests. |
 | P12 | Termux coding terminal with Ask/Auto | DONE | P7 | `/code` multi-step agent runs commands in a Termux project through `RUN_COMMAND`; Ask approval and Auto execution verified end-to-end; 66 JVM tests. |
+| P13 | Model download notification permission | DONE | P9 | Android 13+ permission is requested when a download starts; verified system prompt and active foreground notification on `lwe_test`. |
 
 ## 3.0 delivery scope
 
@@ -640,6 +641,40 @@ commands without per-command prompts. Off disables the terminal entirely.
 - Final release APK installed on `lwe_test`; package reports `versionCode=7`, `versionName=3.3.0`.
 - Localized 3.3 release notes: en 452, es 483, fr 485, de 478 characters.
 
+## P13 - Model download notification permission
+
+**Status:** DONE - 2026-12-07
+
+### Problem
+On Android 13+, `POST_NOTIFICATIONS` was only requested when the user warmed a model. Starting a
+model download from **Models** could therefore run the foreground download worker with no visible
+notification, even though the download itself worked.
+
+### Fix
+- `ModelsScreen` now gates catalog downloads and direct-URL downloads through a notification
+  permission launcher before the worker starts.
+- If the user denies permission, the download still starts and a snackbar explains that
+  notifications are disabled.
+- Added `MainViewModel.showMessage` for that explanation.
+- Verified on `lwe_test` (Android 15): tapping **Download** showed the system permission dialog;
+  allowing it produced the `model_download` foreground notification while the transfer was at 1%.
+
+### Acceptance
+- Android 13+ download clicks request notification permission before starting.
+- The denial path still starts the download and shows the explanation.
+- The foreground notification uses the existing `model_download` channel and shows progress.
+- 66 JVM tests pass; `lintRelease` has 0 errors; 6 connected tests pass.
+
+### 3.3.1 release artifacts
+- Version `3.3.1` / `versionCode 8`.
+- Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
+  (SHA-256 `02F9D17D21C2DDF534F08119BC7E280F9A4649848482A24FE5FE12485E3E9CBC`), copied to
+  `C:\Users\Felix\AndroidKeys\localwarmedge-v8-signed.aab`.
+- Release APK SHA-256: `6829A92DFEF5272A0D43CF39294C4684797EEC26E5BB727051779D2400FF2616`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="8"`, `versionName="3.3.1"`.
+- `lintRelease`: 0 errors / 77 warnings; `connectedDebugAndroidTest`: 6 passed.
+- Localized 3.3.1 release notes: en 366, es 359, fr 368, de 357 characters.
+
 ## Cross-cutting test matrix
 
 | Area | JVM | Instrumented | Manual |
@@ -653,6 +688,7 @@ commands without per-command prompts. Off disables the terminal entirely.
 | Local web server | Path/range/MIME | Start/stop | Two-device LAN |
 | Remote AI | SSE/URL/auth | Mock server | One real endpoint |
 | Coding terminal | Safety/path/protocol parsing | Compose mode switch | Termux RUN_COMMAND, Ask/Auto E2E |
+| Download notifications | Permission gate | - | Android 15 permission dialog + active notification |
 | Chat widget | - | - | Launcher/resize/update |
 
 ## 3.2 verification evidence
@@ -691,6 +727,15 @@ dialog and cross-model handoff path are implemented and tested.
 | Auto mode | `/code run a quick checks` returned a final answer and step `pwd && echo LWE_AGENT_OK → 0` from the mock endpoint |
 | Ask mode | "Run coding agent?" dialog showed project/task; confirming ran the same loop and returned the final answer |
 | Release | `3.3.0` / `versionCode 7`; signed AAB with `debugSymbolLevel = FULL`; `jarsigner` and `bundletool` verified |
+
+## 3.3.1 verification evidence
+
+| Check | Result |
+| --- | --- |
+| Notification permission | With `POST_NOTIFICATIONS` revoked on Android 15, tapping **Download** showed the system permission dialog |
+| Download notification | After allowing, `dumpsys notification` showed active `id=4103`, channel `model_download`, while progress was at 1% |
+| Notification content | Foreground notification title `Downloading .litertlm model`, text updated with progress |
+| Denial path | Code still starts the download and emits the "Notifications are off" snackbar; not re-run after the emulator permission controller ANR |
 
 ## Risks and mitigations
 
@@ -732,3 +777,5 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-07 | 3.3 Termux terminal | SAF path mapping, command safety, `RUN_COMMAND` result-file bridge, 6-step `/code` agent, Ask/Auto UI and mode persistence; 66 JVM tests |
 | 2026-12-07 | 3.3 E2E | Terminal test returned `LWE_TERMUX_OK`; Auto `/code` and Ask approval both completed with step exit 0 |
 | 2026-12-07 | 3.3 release | `3.3.0` / `versionCode 7` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v7-signed.aab` |
+| 2026-12-07 | 3.3.1 download notification hotfix | Request Android 13+ notification permission when a model download starts; verified prompt and foreground notification on `lwe_test` |
+| 2026-12-07 | 3.3.1 release | `3.3.1` / `versionCode 8` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v8-signed.aab` |

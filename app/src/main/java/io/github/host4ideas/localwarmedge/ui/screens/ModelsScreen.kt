@@ -15,10 +15,14 @@
  */
 package io.github.host4ideas.localwarmedge.ui.screens
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,6 +113,33 @@ fun ModelsScreen(viewModel: MainViewModel) {
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) viewModel.importModel(uri)
+    }
+
+    var pendingDownload by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        pendingDownload?.invoke()
+        pendingDownload = null
+        if (!granted) {
+            viewModel.showMessage(
+                "Notifications are off. Enable them in Settings to see download progress.",
+            )
+        }
+    }
+
+    fun startDownload(action: () -> Unit) {
+        val needsPermission = Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            pendingDownload = action
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            action()
+        }
     }
 
     LazyColumn(
@@ -210,7 +241,7 @@ fun ModelsScreen(viewModel: MainViewModel) {
                 active = installed?.path == activePath,
                 busy = download.running || importing,
                 hasToken = hasToken,
-                onDownload = { viewModel.downloadCatalogModel(entry) },
+                onDownload = { startDownload { viewModel.downloadCatalogModel(entry) } },
             )
         }
 
@@ -366,8 +397,11 @@ fun ModelsScreen(viewModel: MainViewModel) {
                     Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = {
-                            viewModel.startDownload(downloadUrl)
-                            downloadUrl = ""
+                            val url = downloadUrl
+                            startDownload {
+                                viewModel.startDownload(url)
+                                downloadUrl = ""
+                            }
                         },
                         enabled = !download.running && downloadUrl.isNotBlank(),
                         modifier = Modifier.testTag("download_button"),
