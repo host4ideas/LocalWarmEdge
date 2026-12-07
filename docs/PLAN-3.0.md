@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.4.1 / versionCode 10** (AGPL-3.0 relicensing release).
+> Current target: **3.4.2 / versionCode 11** (optimized store and social image release).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -726,7 +726,18 @@ Warm and Unload controls.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="10"`, `versionName="3.4.1"`.
 - `testDebugUnitTest`: 67 passed; `lintRelease`: 0 errors / 78 warnings.
 - AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v10-signed.aab`.
-- APK and AAB published as GitHub release assets.
+- APK published as GitHub release asset; AAB kept locally for Play Console (not uploaded).
+
+### 3.4.2 release artifacts
+- Version `3.4.2` / `versionCode 11`; image-optimization maintenance release, no functional changes.
+- Merged ImgBot PR #1 as `3751fea`; nine optimized assets kept, current `04-models.png` preserved.
+- Signed AAB SHA-256: `376DE1E252E9131D2FF8CFD69CEAC6EBEC89FC4BBB6F6EB78D694714A3CA1E09`.
+- Release APK SHA-256: `A05E5B6E56B27054FD38C6E6A6DFE0CDC4FCB25FCD423B7943B3448FAE9746C0`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="11"`, `versionName="3.4.2"`.
+- `testDebugUnitTest`: 67 passed; `lintRelease`: 0 errors / 78 warnings.
+- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v11-signed.aab`.
+- Localized 3.4.2 release notes: en 278, es 277, fr 282, de 280 characters.
+- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
 ## Cross-cutting test matrix
 
@@ -850,3 +861,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-07 | 3.4 E2E | Chat and deck widgets rendered on `lwe_test`; deck Quick Assistant opened the app with that profile selected |
 | 2026-12-07 | 3.4 release | `3.4.0` / `versionCode 9` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v9-signed.aab` |
 | 2026-12-07 | 3.4.1 license release | Relicensed under AGPL-3.0-only; added CCORE Web Coder 4B to the catalog; `3.4.1` / `versionCode 10` APK/AAB published on GitHub |
+| 2026-12-07 | 3.4.2 image optimization | Merged ImgBot PR #1 (`3751fea`): nine store/social assets optimized, current model screenshot kept; no functional changes; `3.4.2` / `versionCode 11` APK published on GitHub |
