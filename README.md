@@ -180,6 +180,10 @@ compatible bundle:
 - Gemma 3n E2B / E4B - Gemma Terms, manual Hugging Face approval required
 - Any other LiteRT-LM compatible `.litertlm` bundle you import yourself
 
+Converting a custom Hugging Face/PyTorch model to `.litertlm` needs a computer; the Android app is
+the runtime/import target. See [`docs/MODEL-CREATION.md`](docs/MODEL-CREATION.md) for the conversion
+pipeline, Android feasibility limits and the proposed desktop Model Forge.
+
 The catalog pins each file to a commit hash and builds the download URL locally; nothing is fetched
 from a mutable "latest" tag. Gated models reuse the encrypted Hugging Face token from Settings, and
 you must also accept the model license on Hugging Face.
