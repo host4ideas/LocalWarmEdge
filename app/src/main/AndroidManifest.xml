@@ -2,20 +2,30 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Optional Hugging Face downloads only. All inference, indexing and chat data stay local. -->
+    <!-- Camera is only used for the confirmed flashlight device action. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <uses-feature
         android:glEsVersion="0x00030000"
         android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.flash"
+        android:required="false" />
 
     <queries>
+        <package android:name="com.google.ai.edge.gallery" />
+        <package android:name="com.termux" />
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
@@ -128,6 +138,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/preloaded_chat_deck_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ChatTranscriptWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_chat_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/chat_transcript_widget_info" />
         </receiver>
     </application>
 </manifest>

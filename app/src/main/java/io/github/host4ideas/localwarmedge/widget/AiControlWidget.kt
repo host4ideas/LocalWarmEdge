@@ -1,17 +1,20 @@
 /*
  * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * This file is part of LocalWarmEdge.
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
  */
 package io.github.host4ideas.localwarmedge.widget
 
@@ -213,7 +216,8 @@ private fun QuickContent(
 }
 
 /**
- * 4x2 Preloaded Chat Deck: up to four pinned chats in a compact two-column grid.
+ * 4x3 Preloaded Chat Deck: up to four pinned chat shortcuts plus Warm and Unload controls.
+ * Tapping a chat opens the full app with that preloaded chat selected.
  */
 class PreloadedChatDeckWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
@@ -225,9 +229,12 @@ class PreloadedChatDeckWidget : GlanceAppWidget() {
             runCatching { app.container.preloadedChatRepository.getPinned() }
                 .getOrDefault(emptyList())
         }
+        val warmTargetId = WidgetSelection.selectedChatId(context).takeIf { it > 0L }
+            ?: app.container.settings.activeProfileIdValue().takeIf { it > 0L }
+            ?: chats.firstOrNull()?.id
         provideContent {
             GlanceTheme(colors = widgetTheme()) {
-                DeckContent(snapshot, chats)
+                DeckContent(snapshot, chats, warmTargetId)
             }
         }
     }
@@ -238,8 +245,13 @@ class PreloadedChatDeckWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @androidx.compose.runtime.Composable
-private fun DeckContent(snapshot: WarmSnapshot, chats: List<PreloadedChat>) {
+private fun DeckContent(
+    snapshot: WarmSnapshot,
+    chats: List<PreloadedChat>,
+    warmTargetId: Long?,
+) {
     val context = LocalContext.current
+    val warm = snapshot.isWarm || snapshot.isLoading
     Column(
         modifier = GlanceModifier.fillMaxSize()
             .background(ColorProvider(WidgetPalette.Background))
@@ -277,7 +289,7 @@ private fun DeckContent(snapshot: WarmSnapshot, chats: List<PreloadedChat>) {
             )
         }
 
-        Spacer(modifier = GlanceModifier.height(8.dp))
+        Spacer(modifier = GlanceModifier.height(7.dp))
 
         if (chats.isEmpty()) {
             Text(
@@ -303,6 +315,35 @@ private fun DeckContent(snapshot: WarmSnapshot, chats: List<PreloadedChat>) {
                 }
             }
         }
+
+        Spacer(modifier = GlanceModifier.height(7.dp))
+
+        Row(modifier = GlanceModifier.fillMaxWidth()) {
+            CompactButton(
+                text = "Warm",
+                modifier = GlanceModifier.defaultWeight().height(30.dp),
+                emphasized = !warm,
+                onClick = actionStartActivity(
+                    WidgetIntents.quickOverlay(
+                        context,
+                        warmTargetId,
+                        QuickOverlayActivity.MODE_PREWARM,
+                    ),
+                ),
+            )
+            Spacer(modifier = GlanceModifier.width(6.dp))
+            CompactButton(
+                text = "Unload",
+                modifier = GlanceModifier.defaultWeight().height(30.dp),
+                onClick = actionStartActivity(
+                    WidgetIntents.quickOverlay(
+                        context,
+                        warmTargetId,
+                        QuickOverlayActivity.MODE_UNLOAD,
+                    ),
+                ),
+            )
+        }
     }
 }
 
@@ -311,21 +352,19 @@ private fun ChatCard(chat: PreloadedChat) {
     val context = LocalContext.current
     Column(
         modifier = GlanceModifier.fillMaxWidth()
-            .height(50.dp)
+            .height(42.dp)
             .background(ColorProvider(WidgetPalette.Card))
-            .cornerRadius(13.dp)
-            .padding(horizontal = 9.dp, vertical = 7.dp)
+            .cornerRadius(12.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
             .clickable(
-                actionStartActivity(
-                    WidgetIntents.quickOverlay(context, chat.id, QuickOverlayActivity.MODE_PROMPT),
-                ),
+                actionStartActivity(WidgetIntents.openApp(context, chat.id)),
             ),
     ) {
         Text(
             text = chat.title,
             style = TextStyle(
                 color = ColorProvider(WidgetPalette.TextPrimary),
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
@@ -335,7 +374,7 @@ private fun ChatCard(chat: PreloadedChat) {
             text = chat.widgetSubtitle(),
             style = TextStyle(
                 color = ColorProvider(WidgetPalette.TextSecondary),
-                fontSize = 9.sp,
+                fontSize = 8.sp,
             ),
             maxLines = 1,
         )

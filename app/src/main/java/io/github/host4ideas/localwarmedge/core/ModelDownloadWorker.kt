@@ -1,17 +1,20 @@
 /*
  * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * This file is part of LocalWarmEdge.
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
  */
 package io.github.host4ideas.localwarmedge.core
 
@@ -39,8 +42,11 @@ import io.github.host4ideas.localwarmedge.R
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLDecoder
+import java.net.UnknownHostException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -141,11 +147,19 @@ class ModelDownloadWorker(
             throw cancelled
         } catch (error: Exception) {
             partial.delete()
+            val raw = error.message.orEmpty()
             val message = when {
-                error.message?.contains("401") == true ||
-                    error.message?.contains("403") == true ->
-                    "Access denied (${error.message}). Add a Hugging Face token in Settings."
-                else -> error.message ?: "Download failed."
+                raw.contains("401") || raw.contains("403") ->
+                    "Access denied ($raw). Add a Hugging Face token in Settings, or accept the " +
+                        "model license on Hugging Face."
+                error is UnknownHostException ->
+                    "No network connection. Check Wi-Fi or mobile data and try again."
+                error is SocketTimeoutException ->
+                    "The connection timed out. Check your network and try again."
+                error is SocketException || raw.contains("connection abort", ignoreCase = true) ->
+                    "The connection dropped. Check Wi-Fi and try again."
+                raw.isBlank() -> "Download failed."
+                else -> raw
             }
             Result.failure(workDataOf(KEY_ERROR to message))
         }

@@ -1,22 +1,27 @@
 /*
  * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * This file is part of LocalWarmEdge.
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
  */
 package io.github.host4ideas.localwarmedge.ui.screens
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.speech.RecognizerIntent
@@ -24,6 +29,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -135,9 +141,15 @@ fun ChatScreen(
     val streaming by viewModel.streaming.collectAsStateWithLifecycle()
     val warm by viewModel.warm.collectAsStateWithLifecycle()
     val pendingImage by viewModel.pendingImagePath.collectAsStateWithLifecycle()
+    val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
+    val skills by viewModel.skills.collectAsStateWithLifecycle()
+    val pendingDeviceAction by viewModel.pendingDeviceAction.collectAsStateWithLifecycle()
+    val pendingCodingTask by viewModel.pendingCodingTask.collectAsStateWithLifecycle()
+    val terminalProjectPath by viewModel.terminalProjectPath.collectAsStateWithLifecycle()
 
     val effectiveModelPath = activeProfile?.modelPath?.takeIf { it.isNotBlank() } ?: activeModelPath
     val hasModel = effectiveModelPath != null && models.any { it.path == effectiveModelPath }
+    val canChat = hasModel || remoteEnabled
     val context = LocalContext.current
     val listState = rememberLazyListState()
     var input by rememberSaveable { mutableStateOf("") }
@@ -158,6 +170,11 @@ fun ChatScreen(
         ActivityResultContracts.GetContent(),
     ) { uri ->
         if (uri != null) viewModel.attachImage(uri)
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) viewModel.executePendingDeviceAction()
     }
 
     fun launchVoice() {
@@ -204,7 +221,7 @@ fun ChatScreen(
             onManage = onNavigateToProfiles,
         )
 
-        if (!hasModel) {
+        if (!canChat) {
             NoModelCard(
                 onImport = onNavigateToModels,
                 onManageChats = onNavigateToProfiles,
@@ -217,7 +234,7 @@ fun ChatScreen(
                     profile = activeProfile,
                     warmLabel = warmLabel(warm),
                     warmPhase = warm.phase,
-                    hasModel = hasModel,
+                    hasModel = canChat,
                     onPrewarm = viewModel::warmToggle,
                     onImportModel = onNavigateToModels,
                     onQuickPrompt = { prompt -> input = prompt },
@@ -247,6 +264,26 @@ fun ChatScreen(
             }
         }
 
+        if (input.startsWith("/") && skills.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item {
+                    AssistChip(
+                        onClick = { input = "/code " },
+                        label = { Text("/code", maxLines = 1) },
+                    )
+                }
+                items(skills, key = { it.id }) { skill ->
+                    AssistChip(
+                        onClick = { input = "/${skill.id} " },
+                        label = { Text("/${skill.id}", maxLines = 1) },
+                    )
+                }
+            }
+        }
+
         ChatInputBar(
             input = input,
             onInputChange = { input = it },
@@ -255,7 +292,7 @@ fun ChatScreen(
             useDocs = useDocs || activeProfile?.useDocumentContext == true,
             docsForced = activeProfile?.useDocumentContext == true,
             pendingImage = pendingImage,
-            hasModel = hasModel,
+            hasModel = canChat,
             onSend = ::send,
             onStop = viewModel::stopStreaming,
             onMic = ::launchVoice,
@@ -264,6 +301,85 @@ fun ChatScreen(
             onToggleDocs = { useDocs = !(useDocs || activeProfile?.useDocumentContext == true) },
             onClearChat = { confirmClear = true },
             messagesEmpty = messages.isEmpty(),
+        )
+    }
+
+    pendingDeviceAction?.let { action ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissPendingDeviceAction,
+            title = { Text("Confirm device action") },
+            text = {
+                Text(
+                    buildString {
+                        append(action.label)
+                        if (action.args.isNotEmpty()) {
+                            append("\n")
+                            action.args.forEach { (key, value) ->
+                                if (value.isNotBlank()) {
+                                    append("\n${key.replace('_', ' ')}: $value")
+                                }
+                            }
+                        } else if (action.value.isNotBlank()) {
+                            append("\n${action.type}: ${action.value}")
+                        }
+                        append(
+                            "\n\nLocalWarmEdge never runs a device action without this " +
+                                "confirmation.",
+                        )
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val needsCamera = action.type == "flashlight_on" ||
+                            action.type == "flashlight_off"
+                        if (
+                            needsCamera &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.CAMERA,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        } else {
+                            viewModel.executePendingDeviceAction()
+                        }
+                    },
+                ) {
+                    Text("Execute")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissPendingDeviceAction) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    pendingCodingTask?.let { task ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissCodingTask,
+            title = { Text("Run coding agent?") },
+            text = {
+                Text(
+                    "The coding agent can run shell commands in the Termux project without " +
+                        "asking again for each command. It may create or edit files there.\n\n" +
+                        "Project: ${terminalProjectPath ?: "not selected"}\n\n" +
+                        "Task: ${task.take(400)}",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::approveCodingTask) {
+                    Text("Run")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissCodingTask) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 
@@ -658,7 +774,11 @@ private fun StreamingBubble(streaming: StreamingUi) {
                 WarmDot(WarmPhase.LOADING, size = 7.dp)
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (streaming.started) "Streaming from RAM" else "Warming + prefilling KV cache",
+                    text = streaming.status ?: if (streaming.started) {
+                        "Streaming from RAM"
+                    } else {
+                        "Warming + prefilling KV cache"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium,

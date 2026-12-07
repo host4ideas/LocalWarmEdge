@@ -1,17 +1,20 @@
 /*
  * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * This file is part of LocalWarmEdge.
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
  */
 package io.github.host4ideas.localwarmedge.core
 
@@ -35,6 +38,13 @@ enum class WarmTtl(
     ONE_HOUR("1 hour", 60 * 60_000L),
     WHILE_CHARGING("While charging", null),
     ALWAYS("Always warm", null, alwaysWarm = true),
+}
+
+/** How much autonomy the coding agent gets in the selected Termux project folder. */
+enum class TerminalMode(val label: String) {
+    OFF("Off"),
+    ASK("Ask"),
+    AUTO("Auto"),
 }
 
 /**
@@ -68,6 +78,60 @@ class SettingsRepository(context: Context) {
     )
     val documentFolderUri: StateFlow<String?> = _documentFolderUri.asStateFlow()
 
+    private val _shareChatHistory = MutableStateFlow(
+        prefs.getBoolean(KEY_SHARE_CHAT_HISTORY, false),
+    )
+    val shareChatHistory: StateFlow<Boolean> = _shareChatHistory.asStateFlow()
+
+    private val _allowSubagents = MutableStateFlow(
+        prefs.getBoolean(KEY_ALLOW_SUBAGENTS, false),
+    )
+    val allowSubagents: StateFlow<Boolean> = _allowSubagents.asStateFlow()
+
+    private val _allowHandoff = MutableStateFlow(
+        prefs.getBoolean(KEY_ALLOW_HANDOFF, false),
+    )
+    val allowHandoff: StateFlow<Boolean> = _allowHandoff.asStateFlow()
+
+    private val _autoSubagents = MutableStateFlow(
+        prefs.getBoolean(KEY_ALLOW_SUBAGENTS, false) &&
+            prefs.getBoolean(KEY_AUTO_SUBAGENTS, false),
+    )
+    val autoSubagents: StateFlow<Boolean> = _autoSubagents.asStateFlow()
+
+    private val _autoHandoff = MutableStateFlow(
+        prefs.getBoolean(KEY_ALLOW_HANDOFF, false) &&
+            prefs.getBoolean(KEY_AUTO_HANDOFF, false),
+    )
+    val autoHandoff: StateFlow<Boolean> = _autoHandoff.asStateFlow()
+
+    private val _secondaryModelPath = MutableStateFlow(
+        prefs.getString(KEY_SECONDARY_MODEL, null),
+    )
+    val secondaryModelPath: StateFlow<String?> = _secondaryModelPath.asStateFlow()
+
+    private val _remoteEnabled = MutableStateFlow(
+        prefs.getBoolean(KEY_REMOTE_ENABLED, false),
+    )
+    val remoteEnabled: StateFlow<Boolean> = _remoteEnabled.asStateFlow()
+
+    private val _terminalMode = MutableStateFlow(
+        TerminalMode.entries.firstOrNull {
+            it.name == prefs.getString(KEY_TERMINAL_MODE, null)
+        } ?: TerminalMode.OFF,
+    )
+    val terminalMode: StateFlow<TerminalMode> = _terminalMode.asStateFlow()
+
+    private val _terminalProjectUri = MutableStateFlow(
+        prefs.getString(KEY_TERMINAL_PROJECT_URI, null),
+    )
+    val terminalProjectUri: StateFlow<String?> = _terminalProjectUri.asStateFlow()
+
+    private val _terminalProjectPath = MutableStateFlow(
+        prefs.getString(KEY_TERMINAL_PROJECT_PATH, null),
+    )
+    val terminalProjectPath: StateFlow<String?> = _terminalProjectPath.asStateFlow()
+
     fun setActiveProfileId(id: Long) {
         prefs.edit().putLong(KEY_ACTIVE_PROFILE, id).apply()
         _activeProfileId.value = id
@@ -98,6 +162,73 @@ class SettingsRepository(context: Context) {
         _documentFolderUri.value = uri
     }
 
+    fun setShareChatHistory(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SHARE_CHAT_HISTORY, enabled).apply()
+        _shareChatHistory.value = enabled
+    }
+
+    fun setAllowSubagents(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_ALLOW_SUBAGENTS, enabled)
+            .putBoolean(KEY_AUTO_SUBAGENTS, enabled && _autoSubagents.value)
+            .apply()
+        _allowSubagents.value = enabled
+        _autoSubagents.value = enabled && _autoSubagents.value
+    }
+
+    fun setAllowHandoff(enabled: Boolean) {
+        prefs.edit()
+            .putBoolean(KEY_ALLOW_HANDOFF, enabled)
+            .putBoolean(KEY_AUTO_HANDOFF, enabled && _autoHandoff.value)
+            .apply()
+        _allowHandoff.value = enabled
+        _autoHandoff.value = enabled && _autoHandoff.value
+    }
+
+    fun setAutoSubagents(enabled: Boolean) {
+        val allowed = enabled && _allowSubagents.value
+        prefs.edit()
+            .putBoolean(KEY_ALLOW_SUBAGENTS, allowed)
+            .putBoolean(KEY_AUTO_SUBAGENTS, allowed)
+            .apply()
+        _allowSubagents.value = allowed
+        _autoSubagents.value = allowed
+    }
+
+    fun setAutoHandoff(enabled: Boolean) {
+        val allowed = enabled && _allowHandoff.value
+        prefs.edit()
+            .putBoolean(KEY_ALLOW_HANDOFF, allowed)
+            .putBoolean(KEY_AUTO_HANDOFF, allowed)
+            .apply()
+        _allowHandoff.value = allowed
+        _autoHandoff.value = allowed
+    }
+
+    fun setSecondaryModelPath(path: String?) {
+        prefs.edit().putString(KEY_SECONDARY_MODEL, path).apply()
+        _secondaryModelPath.value = path
+    }
+
+    fun setRemoteEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_REMOTE_ENABLED, enabled).apply()
+        _remoteEnabled.value = enabled
+    }
+
+    fun setTerminalMode(mode: TerminalMode) {
+        prefs.edit().putString(KEY_TERMINAL_MODE, mode.name).apply()
+        _terminalMode.value = mode
+    }
+
+    fun setTerminalProject(uri: String?, path: String?) {
+        prefs.edit()
+            .putString(KEY_TERMINAL_PROJECT_URI, uri)
+            .putString(KEY_TERMINAL_PROJECT_PATH, path)
+            .apply()
+        _terminalProjectUri.value = uri
+        _terminalProjectPath.value = path
+    }
+
     fun warmTtlValue(): WarmTtl = _warmTtl.value
 
     fun activeProfileIdValue(): Long = _activeProfileId.value
@@ -110,6 +241,26 @@ class SettingsRepository(context: Context) {
 
     fun documentFolderUriValue(): String? = _documentFolderUri.value
 
+    fun shareChatHistoryValue(): Boolean = _shareChatHistory.value
+
+    fun allowSubagentsValue(): Boolean = _allowSubagents.value
+
+    fun allowHandoffValue(): Boolean = _allowHandoff.value
+
+    fun autoSubagentsValue(): Boolean = _autoSubagents.value
+
+    fun autoHandoffValue(): Boolean = _autoHandoff.value
+
+    fun secondaryModelPathValue(): String? = _secondaryModelPath.value
+
+    fun remoteEnabledValue(): Boolean = _remoteEnabled.value
+
+    fun terminalModeValue(): TerminalMode = _terminalMode.value
+
+    fun terminalProjectUriValue(): String? = _terminalProjectUri.value
+
+    fun terminalProjectPathValue(): String? = _terminalProjectPath.value
+
     private companion object {
         const val PREFS_NAME = "localwarmedge_settings"
         const val KEY_ACTIVE_PROFILE = "active_profile_id"
@@ -118,5 +269,15 @@ class SettingsRepository(context: Context) {
         const val KEY_PREWARM_UNLOCK = "prewarm_on_unlock"
         const val KEY_PREWARM_BOOT = "prewarm_on_boot"
         const val KEY_DOCUMENT_FOLDER = "document_folder_uri"
+        const val KEY_SHARE_CHAT_HISTORY = "share_chat_history"
+        const val KEY_ALLOW_SUBAGENTS = "allow_subagents"
+        const val KEY_ALLOW_HANDOFF = "allow_handoff"
+        const val KEY_AUTO_SUBAGENTS = "auto_subagents"
+        const val KEY_AUTO_HANDOFF = "auto_handoff"
+        const val KEY_SECONDARY_MODEL = "secondary_model_path"
+        const val KEY_REMOTE_ENABLED = "remote_enabled"
+        const val KEY_TERMINAL_MODE = "terminal_mode"
+        const val KEY_TERMINAL_PROJECT_URI = "terminal_project_uri"
+        const val KEY_TERMINAL_PROJECT_PATH = "terminal_project_path"
     }
 }

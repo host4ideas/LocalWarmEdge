@@ -1,17 +1,20 @@
 /*
  * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * This file is part of LocalWarmEdge.
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
  */
 package io.github.host4ideas.localwarmedge.core
 
@@ -98,6 +101,46 @@ class ModelStorage(context: Context) {
                 }
             } ?: throw IOException("The selected document could not be opened.")
             if (partial.length() <= 0L) throw IOException("The selected model file is empty.")
+            if (!partial.renameTo(target)) {
+                throw IOException("Could not finalize the imported model file.")
+            }
+            onProgress(target.length(), target.length())
+            LocalModel(target, target.name, target.length())
+        } catch (error: Exception) {
+            partial.delete()
+            target.delete()
+            throw error
+        }
+    }
+
+    suspend fun importFromFile(
+        source: File,
+        onProgress: (bytesCopied: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): LocalModel = withContext(Dispatchers.IO) {
+        require(source.isFile && source.length() > 0L) {
+            "The Gallery model file could not be read."
+        }
+        require(source.name.endsWith(".$MODEL_EXTENSION", ignoreCase = true)) {
+            "Please choose a .litertlm model file."
+        }
+        val target = uniqueTarget(sanitizeFileName(source.name))
+        val partial = File(target.parentFile, "${target.name}.part")
+        val total = source.length()
+        try {
+            source.inputStream().buffered().use { input ->
+                partial.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(256 * 1024)
+                    var copied = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        copied += read
+                        onProgress(copied, total)
+                    }
+                }
+            }
+            if (partial.length() <= 0L) throw IOException("The copied model file is empty.")
             if (!partial.renameTo(target)) {
                 throw IOException("Could not finalize the imported model file.")
             }

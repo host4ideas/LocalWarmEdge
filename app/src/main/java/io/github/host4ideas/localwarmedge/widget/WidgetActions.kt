@@ -1,17 +1,20 @@
 /*
  * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * This file is part of LocalWarmEdge.
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
  */
 package io.github.host4ideas.localwarmedge.widget
 
@@ -19,6 +22,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.graphics.Color
 import androidx.glance.appwidget.updateAll
+import io.github.host4ideas.localwarmedge.MainActivity
 import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
 import io.github.host4ideas.localwarmedge.service.WarmPhase
 import io.github.host4ideas.localwarmedge.service.WarmSnapshot
@@ -63,6 +67,22 @@ fun PreloadedChat.widgetSubtitle(): String = when {
     else -> "GPU · fast chat"
 }
 
+object WidgetSelection {
+    private const val PREFS = "widget_selection"
+    private const val KEY_CHAT_ID = "chat_id"
+
+    fun selectedChatId(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_CHAT_ID, 0L)
+
+    fun setSelectedChatId(context: Context, chatId: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_CHAT_ID, chatId)
+            .apply()
+    }
+}
+
 object WidgetIntents {
     fun quickOverlay(
         context: Context,
@@ -72,6 +92,15 @@ object WidgetIntents {
         if (chatId != null) putExtra(QuickOverlayActivity.EXTRA_CHAT_ID, chatId)
         putExtra(QuickOverlayActivity.EXTRA_MODE, mode)
     }
+
+    /** Opens the full app with the requested preloaded chat selected. */
+    fun openApp(context: Context, chatId: Long? = null): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            if (chatId != null && chatId > 0L) {
+                putExtra(MainActivity.EXTRA_CHAT_ID, chatId)
+            }
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
 }
 
 object WidgetUpdater {
@@ -82,11 +111,13 @@ object WidgetUpdater {
         scope.launch {
             runCatching { AiControlWidget().updateAll(appContext) }
             runCatching { PreloadedChatDeckWidget().updateAll(appContext) }
+            runCatching { ChatTranscriptWidget().updateAll(appContext) }
         }
     }
 
     suspend fun updateAll(context: Context) {
         runCatching { AiControlWidget().updateAll(context.applicationContext) }
         runCatching { PreloadedChatDeckWidget().updateAll(context.applicationContext) }
+        runCatching { ChatTranscriptWidget().updateAll(context.applicationContext) }
     }
 }

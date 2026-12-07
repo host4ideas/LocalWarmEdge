@@ -4,12 +4,12 @@
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![LiteRT-LM](https://img.shields.io/badge/LiteRT--LM-0.18-FF8A3D)](https://github.com/google-ai-edge/LiteRT-LM)
+[![LiteRT-LM](https://img.shields.io/badge/LiteRT--LM-0.20.1-FF8A3D)](https://github.com/google-ai-edge/LiteRT-LM)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
-[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![Telemetry](https://img.shields.io/badge/telemetry-zero-4ADE80)](#privacy--zero-telemetry)
 
-LocalWarmEdge is a clean-room, Apache-2.0 Android app that loads user-supplied **`.litertlm`** models with
+LocalWarmEdge is a clean-room, AGPL-3.0 Android app that loads user-supplied **`.litertlm`** models with
 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and keeps the right conversation **hot in RAM**.
 Instead of launching a full app and waiting for weights to load, a Glance widget opens a translucent
 bottom-sheet prompt, reuses a pre-initialized engine, and streams the first token from a conversation
@@ -50,16 +50,25 @@ Cold starts are for coffee.
 | --- | --- |
 | **Warm engine** | `AiWarmService`, a bound + started foreground service owning a single-thread executor. All LiteRT-LM creation, initialization, generation, cancellation and close calls run there. |
 | **Preloaded chat profiles** | Room-backed templates with title, system prompt, model path, GPU/CPU backend, thinking-token budget, optional SAF folder, vision toggle and pin state. |
+| **Optional shared chat memory** | `Settings -> Chat memory` can prefill a bounded transcript of recent messages from the user's other chats into every warm conversation. The transcript stays on-device, is capped in size, and is never added to the visible chat. |
 | **KV-cache prefill** | `ConversationConfig(prefillPrefaceOnInit = true)` so the preface/system prompt is evaluated during pre-warm, not on first prompt. |
-| **Two Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload) and 4×2 Preloaded Chat Deck (up to four pinned chats). |
+| **Three Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload), 4×3 Preloaded Chat Deck (pinned chat shortcuts plus Warm/Unload; a chat tap opens it in the app) and a resizable chat widget with preloaded-chat selection, recent messages, direct Chat and Open app actions. |
 | **Quick overlay** | Bottom-sheet Compose UI with auto-focus, speech recognition, streaming tokens, reasoning channel, source count, stop and “open full app”. |
+| **Subagents** | `Tools → Allow manual subagents`; `/parallel task one || task two` runs two independent one-shot local models. **Automatic subagents** lets the model choose this path without a slash command. Concurrency is 2 on 6 GB+ devices and 1 on low-RAM devices. |
+| **Model handoff** | `/handoff prompt` runs the selected secondary model. **Automatic model handoff** lets the model choose it for device actions or specialized work. Built-in catalog entry `MobileActions-270M` (gated) can propose JSON device actions; only an allow-list is executable and every action requires confirmation. |
+| **Skills** | Install Markdown/JSON skills or a registry index from any HTTPS URL in **Tools**. Installed skills appear in the chat `/` menu and inject their instructions for one turn. |
+| **Device actions skill** | A bundled `/device-actions` skill turns one request into a confirmation-gated JSON action: open app/URL/settings, share text, flashlight, contact, email, map location or calendar draft. |
+| **Coding agent** | `/code task` runs a bounded multi-step coding agent against your OpenAI-compatible endpoint. It executes shell commands in a Termux project folder and feeds the output back to the model. Modes: Off, Ask (one approval per task) or Auto. |
+| **MCP** | Connect MCP servers over HTTPS using the HTTP/SSE transport (loopback HTTP is allowed for development), import tools via `tools/list`, refresh them, and call with `/mcp server tool {"json":"args"}`. stdio is intentionally unsupported on Android. |
+| **Remote AI** | Enable an HTTPS OpenAI-compatible endpoint in **Tools** (loopback/emulator HTTP is allowed for testing), then Send streams from the remote server. The app is a client to the user's server, never a developer proxy. |
+| **LAN preview server** | Serve the sample site or a SAF folder read-only on the local network (default port 8080) while the Tools screen is open; stop closes the socket. |
 | **Local RAG** | SAF folder scanner → PDF/text extraction → paragraph-aware chunker → Room + **bundled SQLite FTS5** external-content index → top-K snippets injected into the warm conversation. |
 | **Background indexing** | `DocumentIndexWorker` (WorkManager) with foreground progress, periodic refresh, stale-document cleanup and folder-prefix filtering. |
 | **Keep-alive controls** | Silent low-priority FGS notification with **Unload RAM**; TTL auto-unload; “while charging” and “always warm” modes; optional boot/unlock pre-warm. |
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
-| **Optional gated downloads** | Direct `.litertlm` downloads from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore — never in `BuildConfig`, Room, WorkManager inputs or logs. |
-| **Zero telemetry** | No analytics, crash reporting, ads or account. No network request unless you start a model download. |
-| **Tests** | JVM unit tests for chunking/query sanitation/model handling; instrumented Compose E2E and real FTS5 E2E tests. |
+| **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
+| **Zero telemetry** | No analytics, crash reporting, ads or account. Network features (downloads, skills, MCP, remote AI, LAN preview) are off by default and user-started. |
+| **Tests** | 67 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping and RAM limits; instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -67,7 +76,7 @@ Cold starts are for coffee.
 
 ```mermaid
 flowchart LR
-  W["Glance widgets<br/>4×1 Quick AI · 4×2 Chat Deck"]
+  W["Glance widgets<br/>4×1 Quick AI · 4×3 Chat Deck · Chat selector"]
   O["QuickOverlayActivity<br/>translucent bottom sheet"]
   M["MainActivity<br/>Compose Material 3"]
   C["WarmServiceClient<br/>binder + SharedFlow"]
@@ -147,7 +156,7 @@ LocalWarmEdge/
 │   ├── rag/                           # chunker, PDF extractor, indexer, worker, retriever
 │   ├── service/AiWarmService.kt       # warm daemon, TTL, notification, binder
 │   ├── service/WarmServiceClient.kt
-│   ├── widget/                        # Glance 4×1 + 4×2 widgets, intents, updater
+│   ├── widget/                        # Glance 4×1 + 4×3 widgets, intents, updater
 │   └── ui/                            # Compose screens, quick overlay, ViewModels, theme
 ├── app/src/test/                      # JVM unit tests
 ├── app/src/androidTest/               # Compose E2E + FTS5 E2E
@@ -160,17 +169,34 @@ LocalWarmEdge/
 
 ## Supported `.litertlm` models
 
-LocalWarmEdge does **not** ship model weights. Import any LiteRT-LM compatible bundle that matches
-your device ABI and RAM:
+LocalWarmEdge does **not** ship model weights. The Models tab offers a one-tap library of pinned
+LiteRT-LM bundles (the same files used by Google AI Edge Gallery), plus a normal file import for any
+compatible bundle:
 
-- Gemma 3 270M / 1B IT `.litertlm` bundles
-- Gemma 3n E2B / E4B (GPU vision path)
-- Qwen 2.5 instruct `.litertlm` bundles
-- Other community `.litertlm` conversions built for the LiteRT-LM runtime
+- Qwen 2.5 1.5B Instruct - Apache-2.0, no Hugging Face account
+- DeepSeek-R1 Distill Qwen 1.5B - MIT, no account
+- Gemma 4 E2B / E4B - Apache-2.0, no account
+- CCORE Web Coder 4B - Apache-2.0, no account; single-file React/HTML coding, 16K context, 12 GB+ RAM
+- Gemma 3 1B IT - Gemma Terms, free Hugging Face token required
+- Gemma 3n E2B / E4B - Gemma Terms, manual Hugging Face approval required
+- Any other LiteRT-LM compatible `.litertlm` bundle you import yourself
+
+Converting a custom Hugging Face/PyTorch model to `.litertlm` needs a computer; the Android app is
+the runtime/import target. See [`docs/MODEL-CREATION.md`](docs/MODEL-CREATION.md) for the conversion
+pipeline, Android feasibility limits and the proposed desktop Model Forge.
+
+The catalog pins each file to a commit hash and builds the download URL locally; nothing is fetched
+from a mutable "latest" tag. Gated models reuse the encrypted Hugging Face token from Settings, and
+you must also accept the model license on Hugging Face.
+
+Google AI Edge Gallery keeps its downloads in its own app-specific folder. Android 11+ blocks other
+apps from reading that folder, so **Models -> Google AI Edge Gallery** scans it only where the OS
+allows and otherwise offers the same catalog entries or a SAF import. If you copy a Gallery model to
+`Download` with a computer or a file manager, **Import a .litertlm file** picks it up.
 
 Guidance:
 
-- **64-bit only.** LiteRT-LM 0.18.x ships `arm64-v8a` and `x86_64` native libraries. The Gradle config
+- **64-bit only.** LiteRT-LM 0.20.x ships `arm64-v8a` and `x86_64` native libraries. The Gradle config
   filters ABIs accordingly.
 - **RAM matters.** A 1B model needs roughly several GB of headroom depending on KV cache size and
   backend. Start with a small model on 6–8 GB phones.
@@ -234,18 +260,57 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 
 ### First run
 
-1. Open **Models → Import .litertlm** and pick a model file (copied into private storage).
+1. Open **Models** and tap **Download** on a recommended model, or use **Import .litertlm** to pick
+   a file you already have (copied into private storage).
 2. Select it as the active model.
 3. Open **Chats** and edit a preloaded profile: choose model/backend, thinking budget, optional
    document folder, vision and pin state.
 4. Tap the warm pill in the top bar or the **Warm** button on the 4×1 widget.
 5. Long-press the home screen → Widgets → LocalWarmEdge, then add:
    - **Quick AI Bar (4×1)** — status dot, Search Docs, Ask, Warm/Unload.
-   - **Preloaded Chat Deck (4×2)** — up to four pinned chats.
-6. Optional: grant notification permission in **Settings** so the keep-alive notification and
+   - **Preloaded Chat Deck (4×3)** — up to four pinned chat shortcuts plus **Warm** and **Unload**;
+     tapping a chat opens the app with that profile selected.
+   - **Chat with LocalWarmEdge** — choose a preloaded chat (Quick Assistant by default), see its
+     recent messages, and use **Chat** to open the warm keyboard overlay without the full app.
+6. Optional: open **Tools** to enable manual or automatic subagents/handoffs, configure the coding
+   terminal, pick a secondary model, install skills, connect an MCP server, add a remote AI endpoint
+   or start the LAN preview server.
+7. Optional: grant notification permission in **Settings** so the keep-alive notification and
    **Unload RAM** action are visible.
-7. Optional: add a global document folder in **Settings** and press **Reindex now**, or bind a folder
+8. Optional: add a global document folder in **Settings** and press **Reindex now**, or bind a folder
    per chat.
+9. Optional: enable **Settings → Chat memory → Share history across chats**. New warm conversations
+   then start with a size-capped transcript of recent messages from your other chats. The transcript
+   is prefilled into the system prompt and never leaves the device.
+
+### Slash commands
+
+| Command | What it does |
+| --- | --- |
+| `/parallel task one || task two` | Runs both tasks on the secondary local model and posts a two-branch answer. Needs **Allow manual subagents**. |
+| `/handoff prompt` | Runs one prompt on the secondary model; JSON device actions are parsed and require confirmation. Needs **Allow model handoffs**. |
+| `/skill <id> prompt` | Injects one installed skill's instructions into the next local prompt. Typing `/` lists installed skills. |
+| `/device-actions request` | Uses the bundled Device actions skill to produce one safe action. The app validates it and asks for confirmation. |
+| `/code task` | Runs the multi-step coding agent in the selected Termux project. Requires a remote AI endpoint and terminal mode Ask or Auto. |
+| `/mcp server tool {"key":"value"}` | Calls an imported MCP tool and posts its result in the chat. |
+| `/remote prompt` | Sends one prompt to the configured remote endpoint even if remote mode is off. |
+
+### Termux coding terminal
+
+1. Install Termux from F-Droid or GitHub.
+2. In Termux, enable external apps:
+
+```text
+allow-external-apps=true
+```
+
+3. Grant LocalWarmEdge the **Run commands in Termux environment** permission in Android Settings.
+4. In **Tools → Coding terminal**, choose **Ask** or **Auto** and select a Termux project folder.
+5. Add an OpenAI-compatible remote endpoint, then use `/code <task>` in Chat.
+
+Ask mode shows one approval per task; Auto mode runs the agent's commands in the selected project
+without further prompts. Root, partition and destructive system commands remain blocked. Termux
+returns stdout, stderr and the exit code through its `RUN_COMMAND` result files.
 
 ### Backend tips
 
@@ -275,17 +340,21 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 
 ## Privacy & zero telemetry
 
-- **No analytics, no crash SDK, no ads, no accounts, no remote server.**
-- Chat text, prompts, document text, embeddings/chunks and settings stay in app-private storage.
+- **No analytics, no crash SDK, no ads, no accounts and no developer-operated server.**
+- Chat text, prompts, document text, embeddings/chunks, extension metadata and settings stay in
+  app-private storage by default.
 - Android backup is disabled (`allowBackup=false`), so chats/models/documents are not uploaded to
   Google backup.
-- `INTERNET` exists only for optional Hugging Face model downloads. If you never tap download, the app
-  itself makes no network request. Voice dictation is handed to your installed Android speech
-  recognizer, which has its own policy.
-- The optional Hugging Face token is stored with `EncryptedSharedPreferences` + Android Keystore,
-  attached only to allow-listed Hugging Face hosts, never logged and never persisted in WorkManager
-  input data.
-- Widgets read only non-sensitive status/profile data. No prompt text is written to widget state.
+- `INTERNET` is used only for features the user starts: model downloads, HTTPS skill installs, MCP
+  calls, remote AI and the LAN preview server. Remote AI prompts go only to the endpoint the user
+  configured; there is no silent fallback to another host.
+- The optional Hugging Face, remote-AI and MCP tokens are stored with `EncryptedSharedPreferences` +
+  Android Keystore and are never logged or persisted in WorkManager input data.
+- The coding terminal runs commands only in a project folder the user selects. Termux is a separate
+  app; its own permissions and privacy policy apply. Auto mode is opt-in and can be switched to Ask
+  or Off at any time.
+- The chat widget shows the selected preloaded chat's last messages on the home screen. The launcher
+  can read them; use it only on a home screen where that is acceptable.
 - See [PRIVACY.md](PRIVACY.md) for the store-ready privacy policy.
 
 ### Security guidelines for contributors
@@ -372,19 +441,32 @@ rollout. Key facts:
 - Release application id: `ai.host4ideas.localwarmedge`
 - Build a signed bundle with `./gradlew bundleRelease`
 - Never commit upload keystores or passwords
-- The app collects no data; declare “No data collected/shared” truthfully
+- The developer collects no data; complete the Data safety form with the optional user-configured
+  remote AI/MCP transfers described in `docs/PLAY_STORE.md`
 - Declare the `specialUse`/`dataSync` foreground services and their user-visible purpose
 - Provide the GitHub Pages privacy policy URL
 
 ---
 
+## Roadmap
+
+The 3.3 feature set - the Termux coding agent with Ask/Auto modes, the bundled Device actions
+skill, automatic model-directed subagents/handoffs, manual orchestration, skills/MCP, LAN web
+server, remote AI endpoints and the chat widget - is implemented and tracked with acceptance
+criteria, scope decisions and verification evidence in
+[`docs/PLAN-3.0.md`](docs/PLAN-3.0.md). Deferred items are listed there for 3.4.
+
+---
+
 ## License
 
-Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE).
+Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)**. See
+[LICENSE](LICENSE) and the [license-change notice](LICENSE-CHANGE.md).
 
-You may use, modify and distribute the code, including commercially, provided you preserve the
-license and notices. Model weights have their own licenses — check each model card before shipping.
-Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+You may use, modify and distribute the code under AGPL-3.0-only. If you run a modified version as a
+network service, the AGPL requires you to offer the corresponding source to its users. Model weights
+have their own licenses — check each model card before shipping. Third-party components are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Acknowledgements
 

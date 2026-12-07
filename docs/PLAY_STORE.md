@@ -115,7 +115,10 @@ bundletool build-apks --bundle app/build/outputs/bundle/release/app-release.aab 
 Then test the **release** build, not only debug:
 
 - [ ] Fresh install; no crash on launch
+- [ ] One-tap catalog download from the model library (open model, no token)
 - [ ] Import a `.litertlm` model from local storage
+- [ ] Enable **Settings → Chat memory**, then verify a new chat recalls a fact from another chat
+- [ ] Gallery card reports installed/not installed and never crashes on Android 11+
 - [ ] Index a SAF folder and confirm the bundled SQLite FTS5 path returns cited snippets
 - [ ] CPU profile works; GPU profile works on a supported device
 - [ ] Pre-warm, TTL unload, notification **Unload RAM**
@@ -139,7 +142,7 @@ Then test the **release** build, not only debug:
 2. App name: **LocalWarmEdge** (or a unique variant if taken).
 3. Default language: English (United States).
 4. App or game: **App**.
-5. Free or paid: **Free** (the code is Apache-2.0; do not introduce hidden purchases).
+5. Free or paid: **Free** (the code is AGPL-3.0-only; do not introduce hidden purchases).
 6. Accept the developer program policies and US export declarations.
 7. Set the package name only through the first AAB upload — do not create a placeholder package.
 
@@ -177,18 +180,14 @@ for each Play Console language.
 Use the copy-paste blocks in
 [`../store-assets/store-listing.md`](../store-assets/store-listing.md). The English block is the
 canonical source; the `es-ES`, `fr-FR` and `de-DE` blocks are already localized and character-checked.
-Keep the “models are not included” requirement in every language.
+Keep the "models are not bundled" requirement in every language.
 
-#### Release notes template
+#### Release notes
 
-```text
-LocalWarmEdge 1.0.0
-• Warm-cache LiteRT-LM sessions with configurable TTL and Unload RAM.
-• Glance Quick AI Bar + Preloaded Chat Deck widgets.
-• Local SAF document RAG with bundled SQLite FTS5.
-• Optional encrypted Hugging Face token for gated model downloads.
-• No telemetry, no accounts, backup disabled.
-```
+Use the localized 3.4.1 "What's new" copy in
+[`../store-assets/release-notes-3.4.1.md`](../store-assets/release-notes-3.4.1.md). Each block is
+under Play's 500-character limit (302-347 characters); paste the matching language when creating the
+release.
 
 ---
 
@@ -236,15 +235,26 @@ is not moderated by a server and is not suitable for young children.
 
 For the current code:
 
-- **Does your app collect or share any required user data types?** No.
-- Inference, prompts, chats, documents and embeddings remain on-device.
-- The optional Hugging Face token is sent only to Hugging Face, only when the user starts a download;
-  it is not sent to the developer and is not used for analytics.
-- The app has no account, advertising ID, crash reporter, or analytics SDK.
+- **Does your app collect or share any required user data types?** The developer does not collect
+  anything. All inference, prompts, chats, documents and embeddings remain on-device by default.
+- Optional features are user-initiated and send data only to destinations **the user configures**:
+  - Remote AI sends the prompt and active system prompt to the user's OpenAI-compatible endpoint.
+  - The coding terminal sends the task, agent turns and command output to that same endpoint; the
+    commands themselves execute locally in the user-selected Termux project.
+  - MCP sends tool arguments/results to the user's MCP server.
+  - Skill install fetches the registry/skill URL supplied by the user.
+  - The LAN preview server serves a user-selected folder, read-only, to the local network while the
+    user keeps it running.
+- The developer operates no proxy, account system, analytics, crash reporter or advertising ID.
+- The optional Hugging Face token is sent only to Hugging Face, only when the user starts a gated
+  download; remote-AI and MCP tokens are sent only to their matching endpoint.
 - Security practices: data is stored in app-private storage; Android backup is disabled.
 - Data deletion: users can clear app data or uninstall; there is no developer-held account data.
 
-If you later add any server, analytics or crash SDK, update Data safety **before** rollout.
+Re-check the Play data-safety questionnaire against the exact remote/MCP wording at upload time. If
+the form treats user-configured third-party transfers as "sharing", declare **App functionality** for
+user content and explain that the developer does not receive it and the endpoint is chosen by the
+user.
 
 ### Government / financial / health / news apps
 
@@ -275,15 +285,23 @@ This app uses two foreground service types. Prepare a short justification in the
 Manifest already includes the `android:foregroundServiceType` attributes and the
 `PROPERTY_SPECIAL_USE_FGS_SUBTYPE` explanation. In Play Console → **App content → Foreground service
 permissions**, declare both and reference the same rationale. Do not claim the service is for
-“location”, “media playback”, or another unrelated type.
+"location", "media playback", or another unrelated type.
+
+The 3.0 LAN preview server runs **in-app only** while the Tools screen is open; it does not add a
+foreground service or a new FGS type. Stop sharing closes the socket immediately.
 
 ### Other permissions
 
 - `POST_NOTIFICATIONS`: keep-alive notification and Unload action.
 - `RECEIVE_BOOT_COMPLETED`: optional pre-warm toggle; no background inference while the toggle is off.
 - `WAKE_LOCK`: lets WorkManager finish local indexing.
-- `INTERNET`: optional model download only.
-- No `MANAGE_EXTERNAL_STORAGE`, no contacts/location/camera/microphone recording, no advertising ID.
+- `INTERNET`: optional model downloads, skill installs, MCP, remote AI and the user-started LAN
+  preview server.
+- `CAMERA`: only to toggle the flashlight after a confirmed Device actions request; no camera
+  preview or photo access.
+- `com.termux.permission.RUN_COMMAND`: only when the coding terminal is enabled and the user grants
+  it; lets the app ask Termux to run an approved command.
+- No `MANAGE_EXTERNAL_STORAGE`, no contacts/location/microphone recording, no advertising ID.
 
 ### Advertising ID
 

@@ -1,0 +1,30 @@
+{
+  "name": "LocalWarmEdge starter skills",
+  "version": "1",
+  "skills": [
+    {
+      "id": "website-builder",
+      "name": "Website builder",
+      "description": "Build a small static site and preview it on the LAN.",
+      "url": "https://raw.githubusercontent.com/host4ideas/LocalWarmEdge/main/docs/skills/website-builder.md"
+    },
+    {
+      "id": "code-review",
+      "name": "Code reviewer",
+      "description": "Review a diff for bugs, risks and missing tests.",
+      "url": "https://raw.githubusercontent.com/host4ideas/LocalWarmEdge/main/docs/skills/code-review.md"
+    },
+    {
+      "id": "summarize",
+      "name": "Concise summarizer",
+      "description": "Turn long notes into a short, source-faithful summary.",
+      "url": "https://raw.githubusercontent.com/host4ideas/LocalWarmEdge/main/docs/skills/summarize.md"
+    },
+    {
+      "id": "device-actions",
+      "name": "Device actions",
+      "description": "Turn one device request into a safe confirmation-gated action.",
+      "url": "https://raw.githubusercontent.com/host4ideas/LocalWarmEdge/main/docs/skills/device-actions.md"
+    }
+  ]
+}

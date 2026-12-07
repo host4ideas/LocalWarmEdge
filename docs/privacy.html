@@ -26,12 +26,14 @@
       <a class="legal-back" href="index.html">← Back to LocalWarmEdge</a>
       <div class="eyebrow">Store-ready privacy policy</div>
       <h1>Privacy Policy</h1>
-      <p class="updated">Last updated: December 5, 2026</p>
+      <p class="updated">Last updated: December 7, 2026</p>
 
       <p>
-        LocalWarmEdge is an offline-first Android application. It does not operate a server, require
-        an account, or collect telemetry. This page is the public privacy policy referenced by the
-        Google Play listing.
+        LocalWarmEdge is an offline-first Android application. It does not operate a developer server,
+        require an account, or collect telemetry. Optional features let <strong>you</strong> connect
+        the app to services you choose: model downloads, skill registries, MCP servers, remote AI
+        endpoints, and a local network preview server. This page is the public privacy policy
+        referenced by the Google Play listing.
       </p>
 
       <h2>What stays on your device</h2>
@@ -40,23 +42,81 @@
         <li>Selected <code>.litertlm</code> model files (app-private storage)</li>
         <li>Text extracted from folders you explicitly grant through Android's Storage Access Framework</li>
         <li>The local full-text search index (SQLite FTS5)</li>
+        <li>Installed skill instructions, MCP tool lists, endpoint names/URLs and settings</li>
         <li>Warm-state and widget status (non-sensitive SharedPreferences)</li>
-        <li>Your optional Hugging Face token, encrypted with an Android Keystore key</li>
+        <li>Your optional Hugging Face, remote-AI and MCP tokens, encrypted with an Android Keystore key</li>
       </ul>
-      <p>None of this is uploaded, sold, shared with advertisers, or used to train anything.</p>
+      <p>
+        None of this is sold, shared with advertisers, or used to train anything. It is sent off the
+        device only to destinations you configure and only when you start the matching action.
+      </p>
 
       <h2>Network access</h2>
+      <p>The app declares <code>INTERNET</code> for features that are off until you enable them:</p>
+      <ul>
+        <li><strong>Model downloads.</strong> The request goes directly to the pinned Hugging Face URL
+          or CDN that you start. The optional Hugging Face token is attached only to allow-listed
+          Hugging Face hosts.</li>
+        <li><strong>Skills.</strong> When you install from a URL, the app fetches that URL and any
+          skill files listed in its registry. The source URL is stored for review.</li>
+        <li><strong>MCP servers.</strong> When you connect, refresh tools, or run <code>/mcp</code>,
+          JSON-RPC tool requests go to the server URL you added. Arguments and results are sent to
+          that server and stored locally in the chat.</li>
+        <li><strong>Remote AI.</strong> When remote mode is enabled, your prompt and the active
+          profile's system prompt are sent to the OpenAI-compatible endpoint you configured. The app
+          does not silently fall back or send to any other host.</li>
+        <li><strong>LAN preview server.</strong> While you run it, the app serves the folder you
+          selected, read-only, to devices that can reach your phone on the same network. Stop sharing
+          to close the socket.</li>
+      </ul>
       <p>
-        The app declares the <code>INTERNET</code> permission solely to download a model file that
-        <strong>you</strong> explicitly request from a Hugging Face URL. The request goes directly to
-        Hugging Face or its CDN. The optional token is attached only to Hugging Face hosts. No prompts,
-        documents, chat history or device identifiers are included. If you never use the download
-        button, the app makes no network requests.
+        No developer-operated proxy sits in the middle. The app does not include prompts, documents,
+        chat history or device identifiers in model-download or skill-registry requests.
+        Third-party endpoints you configure have their own privacy policies.
+      </p>
+
+      <h2>Widgets</h2>
+      <p>
+        The chat widget shows the latest messages of the selected preloaded chat on your home
+        screen. Your launcher and anyone who can see the screen may be able to read them. Use the
+        chat widget only on a home screen you are comfortable exposing the transcript on.
+      </p>
+
+      <h2>Automatic local orchestration</h2>
+      <p>
+        If you enable <strong>Automatic subagents</strong> or <strong>Automatic model handoff</strong>
+        in Tools, the on-device model may ask the app to run the secondary local model without a
+        slash command. This happens entirely on your device and sends no data to the developer.
+        Device actions proposed by a handoff still require the confirmation dialog before anything
+        is launched. Automatic orchestration does not apply to Remote AI mode.
+      </p>
+
+      <h2>Device actions skill</h2>
+      <p>
+        The bundled <strong>Device actions</strong> skill turns a request into one JSON action. The
+        app validates it against a fixed allowlist and asks for confirmation before opening an app,
+        URL or settings page, sharing text, composing an email/contact/calendar draft, showing a map
+        location, or turning the flashlight on or off. The model never gets raw OS or shell access.
+        Android's own UI completes contact, email and calendar drafts.
+      </p>
+
+      <h2>Coding terminal (Termux)</h2>
+      <p>
+        The optional coding terminal uses the separate Termux app to run shell commands in a project
+        folder you select. Commands may be generated by a remote AI endpoint you configure, and
+        command output is sent back to that endpoint while the agent is working. In
+        <strong>Ask</strong> mode you approve each task once; in <strong>Auto</strong> mode the agent
+        runs commands in the selected folder without further prompts. Root, partition and destructive
+        system commands are blocked, and a Stop action cancels the task. Termux has its own
+        permissions, storage access and privacy policy. Disable the terminal or switch to Off at any
+        time.
       </p>
 
       <h2>Permissions</h2>
       <ul>
-        <li><code>INTERNET</code> — optional model download.</li>
+        <li><code>INTERNET</code> - optional model download, skill install, MCP, remote AI and the local preview server.</li>
+        <li><code>CAMERA</code> - only to toggle the flashlight after a confirmed Device actions request.</li>
+        <li><code>com.termux.permission.RUN_COMMAND</code> - only when the coding terminal is enabled and you grant it; lets LocalWarmEdge ask Termux to run an approved command.</li>
         <li><code>POST_NOTIFICATIONS</code> — visible keep-alive notification with the “Unload RAM” action.</li>
         <li><code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>,
           <code>FOREGROUND_SERVICE_SPECIAL_USE</code> — hold a user-selected model hot in RAM and
@@ -98,7 +158,7 @@
   <footer class="footer">
     <div class="wrap footer-bottom" style="margin-top:0;border-top:0;padding-top:0">
       <span>© <span id="year">2026</span> LocalWarmEdge contributors</span>
-      <span>Apache-2.0 · zero telemetry</span>
+      <span>AGPL-3.0 · zero telemetry</span>
     </div>
   </footer>
   <script src="app.js" defer></script>

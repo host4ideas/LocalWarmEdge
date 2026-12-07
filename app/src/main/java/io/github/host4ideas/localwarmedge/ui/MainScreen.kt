@@ -1,17 +1,20 @@
 /*
  * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
+ * This file is part of LocalWarmEdge.
  *
- *     http://www.apache.org/licenses/LICENSE-2.0
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
  *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
  */
 package io.github.host4ideas.localwarmedge.ui
 
@@ -31,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.ViewAgenda
@@ -69,6 +73,7 @@ import io.github.host4ideas.localwarmedge.service.WarmPhase
 import io.github.host4ideas.localwarmedge.ui.components.BrandMark
 import io.github.host4ideas.localwarmedge.ui.components.WarmStatusPill
 import io.github.host4ideas.localwarmedge.ui.screens.ChatScreen
+import io.github.host4ideas.localwarmedge.ui.screens.ExtensionsScreen
 import io.github.host4ideas.localwarmedge.ui.screens.ModelsScreen
 import io.github.host4ideas.localwarmedge.ui.screens.ProfilesScreen
 import io.github.host4ideas.localwarmedge.ui.screens.SettingsScreen
@@ -108,6 +113,7 @@ fun MainScreen(viewModel: MainViewModel) {
         Destination("Chat", Icons.Outlined.ChatBubbleOutline, "tab_chat"),
         Destination("Chats", Icons.Outlined.ViewAgenda, "tab_chats"),
         Destination("Models", Icons.Outlined.Memory, "tab_models"),
+        Destination("Tools", Icons.Outlined.Extension, "tab_tools"),
         Destination("Settings", Icons.Outlined.Settings, "tab_settings"),
     )
 
@@ -125,6 +131,7 @@ fun MainScreen(viewModel: MainViewModel) {
                 .fillMaxSize()
                 .testTag("main_screen"),
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TopAppBar(
@@ -228,6 +235,7 @@ fun MainScreen(viewModel: MainViewModel) {
                     )
                     1 -> ProfilesScreen(viewModel)
                     2 -> ModelsScreen(viewModel)
+                    3 -> ExtensionsScreen(viewModel)
                     else -> SettingsScreen(viewModel)
                 }
             }
