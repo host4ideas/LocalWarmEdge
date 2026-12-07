@@ -56,8 +56,29 @@ data class RemoteEndpoint(
  * names, URLs, tool descriptions and source metadata so the UI can render offline.
  */
 class ExtensionsStore(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    init {
+        seedBundledSkills()
+    }
+
+    private fun seedBundledSkills() {
+        if (prefs.getBoolean(KEY_SEEDED_BUNDLED, false)) return
+        runCatching {
+            val raw = appContext.assets.open("skills/device-actions.md")
+                .bufferedReader()
+                .use { it.readText() }
+            val skill = SkillParser.parse(
+                raw = raw,
+                sourceUrl = "asset://skills/device-actions.md",
+                fallbackId = "device-actions",
+            )
+            saveSkill(skill)
+            prefs.edit().putBoolean(KEY_SEEDED_BUNDLED, true).apply()
+        }
+    }
 
     fun skills(): List<Skill> = readArray(KEY_SKILLS).mapNotNull { obj ->
         runCatching {
@@ -190,6 +211,7 @@ class ExtensionsStore(context: Context) {
         private const val KEY_SKILLS = "skills"
         private const val KEY_MCP = "mcp_servers"
         private const val KEY_REMOTE = "remote_endpoint"
+        private const val KEY_SEEDED_BUNDLED = "seeded_bundled_skills"
 
         fun slug(value: String): String = value
             .lowercase(Locale.ROOT)

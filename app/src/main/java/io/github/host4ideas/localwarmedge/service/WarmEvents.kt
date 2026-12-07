@@ -70,6 +70,7 @@ sealed interface WarmEvent {
         val type: String,
         val value: String,
         val label: String,
+        val args: Map<String, String> = emptyMap(),
     ) : WarmEvent
 
     data class Cancelled(

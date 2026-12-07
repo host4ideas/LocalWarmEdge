@@ -19,6 +19,12 @@
       "name": "Concise summarizer",
       "description": "Turn long notes into a short, source-faithful summary.",
       "url": "https://raw.githubusercontent.com/host4ideas/LocalWarmEdge/main/docs/skills/summarize.md"
+    },
+    {
+      "id": "device-actions",
+      "name": "Device actions",
+      "description": "Turn one device request into a safe confirmation-gated action.",
+      "url": "https://raw.githubusercontent.com/host4ideas/LocalWarmEdge/main/docs/skills/device-actions.md"
     }
   ]
 }

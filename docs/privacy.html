@@ -26,7 +26,7 @@
       <a class="legal-back" href="index.html">← Back to LocalWarmEdge</a>
       <div class="eyebrow">Store-ready privacy policy</div>
       <h1>Privacy Policy</h1>
-      <p class="updated">Last updated: December 6, 2026</p>
+      <p class="updated">Last updated: December 7, 2026</p>
 
       <p>
         LocalWarmEdge is an offline-first Android application. It does not operate a developer server,
@@ -91,9 +91,19 @@
         is launched. Automatic orchestration does not apply to Remote AI mode.
       </p>
 
+      <h2>Device actions skill</h2>
+      <p>
+        The bundled <strong>Device actions</strong> skill turns a request into one JSON action. The
+        app validates it against a fixed allowlist and asks for confirmation before opening an app,
+        URL or settings page, sharing text, composing an email/contact/calendar draft, showing a map
+        location, or turning the flashlight on or off. The model never gets raw OS or shell access.
+        Android's own UI completes contact, email and calendar drafts.
+      </p>
+
       <h2>Permissions</h2>
       <ul>
-        <li><code>INTERNET</code> — optional model download, skill install, MCP, remote AI and the local preview server.</li>
+        <li><code>INTERNET</code> - optional model download, skill install, MCP, remote AI and the local preview server.</li>
+        <li><code>CAMERA</code> - only to toggle the flashlight after a confirmed Device actions request.</li>
         <li><code>POST_NOTIFICATIONS</code> — visible keep-alive notification with the “Unload RAM” action.</li>
         <li><code>FOREGROUND_SERVICE</code>, <code>FOREGROUND_SERVICE_DATA_SYNC</code>,
           <code>FOREGROUND_SERVICE_SPECIAL_USE</code> — hold a user-selected model hot in RAM and

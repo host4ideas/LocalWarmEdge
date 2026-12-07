@@ -310,6 +310,7 @@ class AiWarmService : Service() {
         useDocuments: Boolean,
         imagePath: String?,
         contextPrefix: String? = null,
+        deviceActions: Boolean = false,
     ): Boolean {
         if (activeRequestId != null) {
             _events.tryEmit(
@@ -330,7 +331,15 @@ class AiWarmService : Service() {
             ),
         )
         requestJob = serviceScope.launch {
-            executeRequest(requestId, profileId, prompt, useDocuments, imagePath, contextPrefix)
+            executeRequest(
+                requestId,
+                profileId,
+                prompt,
+                useDocuments,
+                imagePath,
+                contextPrefix,
+                deviceActions,
+            )
         }
         return true
     }
@@ -342,6 +351,7 @@ class AiWarmService : Service() {
         useDocuments: Boolean,
         requestedImagePath: String?,
         contextPrefix: String? = null,
+        deviceActions: Boolean = false,
     ) {
         val fullText = StringBuilder()
         val thinkingText = StringBuilder()
@@ -385,7 +395,9 @@ class AiWarmService : Service() {
                     append(rag?.text ?: prompt)
                 }
             }
-            val (autoParallel, autoHandoff) = automaticFlags()
+            val (autoParallelFlag, autoHandoffFlag) = automaticFlags()
+            val autoParallel = autoParallelFlag && !deviceActions
+            val autoHandoff = autoHandoffFlag && !deviceActions
             val orchestrationPrompt = OrchestrationProtocol.systemInstructions(
                 autoParallel,
                 autoHandoff,
@@ -421,15 +433,39 @@ class AiWarmService : Service() {
                 autoHandoff = autoHandoff,
                 visibleText = fullText,
                 thinkingText = thinkingText,
+                suppressTokens = deviceActions,
             )
 
             val baseAnswer = fullText.toString().trim().ifBlank {
                 "The model returned an empty response."
             }
-            val answer = if (outcome.note != null && outcome.deviceAction == null) {
-                "$baseAnswer\n\n- ${outcome.note}"
+            val parsedAction = if (deviceActions) {
+                DeviceActionParser.parse(baseAnswer)
             } else {
-                baseAnswer
+                null
+            }
+            if (parsedAction != null) {
+                _events.emit(
+                    WarmEvent.DeviceActionProposed(
+                        requestId = requestId,
+                        type = parsedAction.type,
+                        value = parsedAction.value,
+                        label = parsedAction.label,
+                        args = parsedAction.args,
+                    ),
+                )
+            }
+            val answer = when {
+                parsedAction != null ->
+                    "I prepared a device action: ${parsedAction.label}. " +
+                        "Confirm it in the dialog."
+                deviceActions && baseAnswer.trimStart().startsWith("{") ->
+                    "I could not map that to a supported device action. Try rephrasing, or " +
+                        "use /device-actions with a specific app, URL, contact, email, map, " +
+                        "calendar or flashlight request."
+                outcome.note != null && outcome.deviceAction == null ->
+                    "$baseAnswer\n\n- ${outcome.note}"
+                else -> baseAnswer
             }
             withContext(Dispatchers.IO) {
                 app.container.chatRepository.addAssistantMessage(
@@ -520,6 +556,7 @@ class AiWarmService : Service() {
         autoHandoff: Boolean,
         visibleText: StringBuilder,
         thinkingText: StringBuilder,
+        suppressTokens: Boolean = false,
     ): TurnOutcome {
         val raw = StringBuilder()
         val filter = if (autoParallel || autoHandoff) CommandStreamFilter() else null
@@ -533,22 +570,26 @@ class AiWarmService : Service() {
                 val publish = filter?.accept(chunk.text) ?: chunk.text
                 if (publish.isNotEmpty()) {
                     visibleText.append(publish)
+                    if (!suppressTokens) {
+                        _events.emit(
+                            WarmEvent.Token(
+                                requestId = requestId,
+                                text = visibleText.toString(),
+                                thinking = thinkingText.toString().takeIf { it.isNotEmpty() },
+                            ),
+                        )
+                    }
+                }
+            } else if (!chunk.thinking.isNullOrEmpty() && visibleText.isNotEmpty()) {
+                if (!suppressTokens) {
                     _events.emit(
                         WarmEvent.Token(
                             requestId = requestId,
                             text = visibleText.toString(),
-                            thinking = thinkingText.toString().takeIf { it.isNotEmpty() },
+                            thinking = thinkingText.toString(),
                         ),
                     )
                 }
-            } else if (!chunk.thinking.isNullOrEmpty() && visibleText.isNotEmpty()) {
-                _events.emit(
-                    WarmEvent.Token(
-                        requestId = requestId,
-                        text = visibleText.toString(),
-                        thinking = thinkingText.toString(),
-                    ),
-                )
             }
         }
 
@@ -561,13 +602,15 @@ class AiWarmService : Service() {
             }
             if (tail.isNotEmpty()) {
                 visibleText.append(tail)
-                _events.emit(
-                    WarmEvent.Token(
-                        requestId = requestId,
-                        text = visibleText.toString(),
-                        thinking = thinkingText.toString().takeIf { it.isNotEmpty() },
-                    ),
-                )
+                if (!suppressTokens) {
+                    _events.emit(
+                        WarmEvent.Token(
+                            requestId = requestId,
+                            text = visibleText.toString(),
+                            thinking = thinkingText.toString().takeIf { it.isNotEmpty() },
+                        ),
+                    )
+                }
             }
             if (visibleText.isEmpty()) {
                 visibleText.append(
@@ -594,6 +637,7 @@ class AiWarmService : Service() {
                     type = action.type,
                     value = action.value,
                     label = action.label,
+                    args = action.args,
                 ),
             )
             visibleText.append(result.text.trim())
@@ -839,7 +883,16 @@ class AiWarmService : Service() {
             useDocuments: Boolean,
             imagePath: String?,
             contextPrefix: String? = null,
-        ): Boolean = startRequest(requestId, profileId, prompt, useDocuments, imagePath, contextPrefix)
+            deviceActions: Boolean = false,
+        ): Boolean = startRequest(
+            requestId,
+            profileId,
+            prompt,
+            useDocuments,
+            imagePath,
+            contextPrefix,
+            deviceActions,
+        )
 
         fun cancel(requestId: String) = cancelRequest(requestId)
 

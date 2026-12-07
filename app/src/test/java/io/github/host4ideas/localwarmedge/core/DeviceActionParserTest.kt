@@ -50,6 +50,73 @@ class DeviceActionParserTest {
     }
 
     @Test
+    fun parsesFlashlight() {
+        assertEquals(
+            "flashlight_on",
+            DeviceActionParser.parse("""{"action":"flashlight_on"}""")?.type,
+        )
+        assertEquals(
+            "flashlight_off",
+            DeviceActionParser.parse("""{"action":"flashlight","enabled":false}""")?.type,
+        )
+    }
+
+    @Test
+    fun parsesContactWithFields() {
+        val action = DeviceActionParser.parse(
+            """{"action":"create_contact","first_name":"Ada","last_name":"Lovelace",
+               "phone":"+34600000000","email":"ada@example.com"}""",
+        )
+        assertNotNull(action)
+        assertEquals("create_contact", action!!.type)
+        assertEquals("Ada Lovelace", action.value)
+        assertEquals("ada@example.com", action.args["email"])
+        assertNull(
+            DeviceActionParser.parse("""{"action":"create_contact","first_name":"Ada","email":"nope"}"""),
+        )
+    }
+
+    @Test
+    fun parsesEmailAndLocation() {
+        val email = DeviceActionParser.parse(
+            """{"action":"send_email","to":"a@example.com","subject":"Hi","body":"Hello"}""",
+        )
+        assertNotNull(email)
+        assertEquals("a@example.com", email!!.value)
+        assertEquals("Hi", email.args["subject"])
+        assertNull(
+            DeviceActionParser.parse("""{"action":"send_email","to":"not-an-email"}"""),
+        )
+
+        val location = DeviceActionParser.parse(
+            """{"action":"show_location","location":"Puerta del Sol, Madrid"}""",
+        )
+        assertEquals("show_location", location?.type)
+        assertEquals("Puerta del Sol, Madrid", location?.value)
+    }
+
+    @Test
+    fun parsesCalendarAndSettings() {
+        val event = DeviceActionParser.parse(
+            """{"action":"create_calendar_event","title":"Lunch","datetime":"2026-12-08T12:00:00"}""",
+        )
+        assertNotNull(event)
+        assertEquals("Lunch", event!!.value)
+        assertEquals("2026-12-08T12:00", event.args["datetime"])
+        assertNull(
+            DeviceActionParser.parse(
+                """{"action":"create_calendar_event","title":"Lunch","datetime":"tomorrow"}""",
+            ),
+        )
+
+        val settings = DeviceActionParser.parse("""{"action":"open_settings","page":"wifi"}""")
+        assertEquals("open_settings", settings?.type)
+        assertEquals("wifi", settings?.value)
+        val wifi = DeviceActionParser.parse("""{"action":"open_wifi_settings"}""")
+        assertEquals("wifi", wifi?.value)
+    }
+
+    @Test
     fun detectsDeviceActionIntent() {
         assertTrue(DeviceActionParser.looksLikeDeviceAction("Open the Android settings app."))
         assertTrue(DeviceActionParser.looksLikeDeviceAction("Share this text with another app"))

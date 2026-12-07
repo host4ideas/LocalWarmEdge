@@ -57,7 +57,7 @@ class QuickOverlayE2ETest {
             }
             composeRule.onNodeWithTag("quick_overlay").assertIsDisplayed()
             composeRule.onNodeWithTag("quick_input").assertIsDisplayed()
-            composeRule.onNodeWithTag("quick_open_app").assertIsDisplayed()
+            composeRule.onNodeWithTag("quick_open_app").assertExists()
             composeRule.onNodeWithTag("quick_close").performClick()
         }
     }

@@ -89,6 +89,14 @@ data class IndexUi(
     val summary: String? = null,
 )
 
+private data class SkillExpansion(
+    val prompt: String,
+    val context: String?,
+    val deviceActions: Boolean = false,
+)
+
+private const val DEVICE_ACTIONS_SKILL = "device-actions"
+
 data class DownloadUi(
     val running: Boolean = false,
     val progress: Int = -1,
@@ -298,9 +306,9 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
         if (prompt.startsWith("/") && handleSlashCommand(prompt, profile)) return
 
-        val (displayPrompt, skillContext) = expandSkill(prompt)
-        if (settings.remoteEnabledValue()) {
-            sendRemote(displayPrompt, profile, skillContext)
+        val expansion = expandSkill(prompt)
+        if (settings.remoteEnabledValue() && !expansion.deviceActions) {
+            sendRemote(expansion.prompt, profile, expansion.context)
             return
         }
 
@@ -313,10 +321,11 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         _pendingImagePath.value = null
         val requestId = client.ask(
             profileId = profile.id,
-            prompt = displayPrompt,
+            prompt = expansion.prompt,
             useDocuments = useDocuments || profile.useDocumentContext,
             imagePath = image,
-            contextPrefix = skillContext,
+            contextPrefix = expansion.context,
+            deviceActions = expansion.deviceActions,
         )
         _streaming.value = StreamingUi(requestId = requestId, profileId = profile.id)
     }
@@ -352,8 +361,8 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         else -> false
     }
 
-    private fun expandSkill(prompt: String): Pair<String, String?> {
-        if (!prompt.startsWith("/")) return prompt to null
+    private fun expandSkill(prompt: String): SkillExpansion {
+        if (!prompt.startsWith("/")) return SkillExpansion(prompt, null)
         if (prompt.startsWith("/skill ")) {
             val rest = prompt.removePrefix("/skill ").trim()
             val id = rest.substringBefore(' ').trim()
@@ -362,22 +371,51 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                 it.id == id || it.name.equals(id, ignoreCase = true)
             }
             if (skill != null) {
-                return (request.ifBlank { "Apply the ${skill.name} skill." }) to skill.context()
+                return SkillExpansion(
+                    prompt = request.ifBlank { "Apply the ${skill.name} skill." },
+                    context = skill.context(),
+                    deviceActions = skill.id == DEVICE_ACTIONS_SKILL,
+                )
             }
-            return prompt to null
+            return SkillExpansion(prompt, null)
         }
         val token = prompt.substringBefore(' ').removePrefix("/")
-        if (!prompt.contains(' ')) return prompt to null
+        if (!prompt.contains(' ')) return SkillExpansion(prompt, null)
         val skill = skills.value.firstOrNull {
             it.id == token || ExtensionsStore.slug(it.name) == token
-        } ?: return prompt to null
+        } ?: return SkillExpansion(prompt, null)
         val request = prompt.substringAfter(' ').trim()
-        return request.ifBlank { "Apply the ${skill.name} skill." } to skill.context()
+        return SkillExpansion(
+            prompt = request.ifBlank { "Apply the ${skill.name} skill." },
+            context = skill.context(),
+            deviceActions = skill.id == DEVICE_ACTIONS_SKILL,
+        )
     }
 
-    private fun Skill.context(): String =
-        "Follow these user-installed skill instructions for this turn. Do not mention the skill " +
-            "mechanics unless asked.\n\n${instructions.trim()}"
+    private fun Skill.context(): String = buildString {
+        append(
+            "Follow these user-installed skill instructions for this turn. Do not mention the " +
+                "skill mechanics unless asked.\n\n",
+        )
+        append(instructions.trim())
+        if (id == DEVICE_ACTIONS_SKILL) {
+            val now = java.time.LocalDateTime.now()
+            val formatter = java.time.format.DateTimeFormatter.ofPattern(
+                "yyyy-MM-dd'T'HH:mm:ss",
+            )
+            append("\n\nCurrent date and time: ")
+            append(now.format(formatter))
+            append("\nDay of week is ")
+            append(
+                now.format(
+                    java.time.format.DateTimeFormatter.ofPattern(
+                        "EEEE",
+                        java.util.Locale.US,
+                    ),
+                ),
+            )
+        }
+    }
 
     private fun submitParallel(raw: String, profile: PreloadedChat) {
         if (!settings.allowSubagentsValue()) {
@@ -1166,6 +1204,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                         type = event.type,
                         value = event.value,
                         label = event.label,
+                        args = event.args,
                     )
                     if (current?.requestId == event.requestId) {
                         _streaming.value = current.copy(status = "Device action ready")

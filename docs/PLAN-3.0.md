@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.1.0 / versionCode 5** (automatic orchestration on top of 3.0.0).
+> Current target: **3.2.0 / versionCode 6** (Device actions skill on top of 3.1.0).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -36,6 +36,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 | P8 | Chat transcript widget | DONE | P0 | `Chat with LocalWarmEdge` placed on launcher, rendered live transcript; Reply opened the overlay with the input focused. |
 | P9 | Integration, store assets, release | DONE | P0-P8 | `3.0.0` / `versionCode 4`; signed AAB + symbols verified; 44 JVM, 6 connected, lint 0 errors; localized listing/release notes; AAB copied to `AndroidKeys` |
 | P10 | Automatic model-directed orchestration | DONE | P2, P3 | Separate settings for automatic subagents and automatic handoff; warm model emits a local tool line; app executes and returns branch/handoff output. Verified automatic 2-branch run and automatic handoff trigger on the emulator; 59 JVM tests. |
+| P11 | Bundled Device actions skill | DONE | P4 | `/device-actions` skill seeded from assets, registry entry added, nine action types validated and confirmation-gated; verified on the emulator by opening Android Settings from a local model JSON action; 63 JVM tests. |
 
 ## 3.0 delivery scope
 
@@ -550,6 +551,47 @@ and separately controlled.
 - Localized 3.1 release notes (en 428, es 433, fr 457, de 421 characters) and updated store listing
   are in `store-assets/`.
 
+## P11 - Bundled Device actions skill
+
+**Status:** DONE - 2026-12-07
+
+### Goal
+Offer the MobileActions-style capabilities without requiring the gated MobileActions-270M model. A
+general on-device model uses a bundled prompt skill to produce one JSON action; the app validates
+it and asks for confirmation.
+
+### Work
+- Added `app/src/main/assets/skills/device-actions.md` and the same file in `docs/skills/` for the
+  public registry.
+- `ExtensionsStore` seeds the bundled skill once; installing from the public registry also works.
+- `MainViewModel` detects the `device-actions` skill, adds the current date/time/day to the skill
+  context, forces the local model path, and passes a `deviceActions` flag through the service.
+- `AiWarmService` suppresses the raw JSON stream, parses the completion, emits
+  `WarmEvent.DeviceActionProposed`, and stores a friendly "confirm it in the dialog" message.
+- Extended `DeviceActionParser`/executor for nine actions: open app, open URL, open settings page,
+  share text, flashlight on/off, create contact, compose email, show map location and create calendar
+  event draft.
+- Added `CAMERA` permission, requested only when a flashlight action is confirmed.
+- Confirmation dialog now shows all structured fields.
+
+### Acceptance
+- The seeded skill appears in the chat `/` menu without a network call.
+- `/device-actions open the Android settings app` produced the action dialog and opened Settings
+  after confirmation on the emulator.
+- Raw JSON was not left in the transcript; the stored assistant message is the friendly confirmation.
+- Parser tests cover every action type, invalid packages/URLs/emails/dates and intent detection.
+- 63 JVM tests pass; lint and connected tests are run for the 3.2 release bundle.
+
+### 3.2 release artifacts
+- Version `3.2.0` / `versionCode 6`.
+- Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
+  (SHA-256 `D2815D6D9A63B1B8BB0B4351E79FEEDEB1B3A25A9267EDAF0F8793E194660A0A`), copied to
+  `C:\Users\Felix\AndroidKeys\localwarmedge-v6-signed.aab`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="6"`, `versionName="3.2.0"`.
+- `lintRelease`: 0 errors / 71 warnings; `connectedDebugAndroidTest`: 6 passed.
+- Final release APK installed on `lwe_test`; package reports `versionCode=6`, `versionName=3.2.0`.
+- Localized 3.2 release notes: en 416, es 419, fr 436, de 458 characters.
+
 ## Cross-cutting test matrix
 
 | Area | JVM | Instrumented | Manual |
@@ -564,14 +606,14 @@ and separately controlled.
 | Remote AI | SSE/URL/auth | Mock server | One real endpoint |
 | Chat widget | — | — | Launcher/resize/update |
 
-## 3.1 verification evidence
+## 3.2 verification evidence
 
 | Check | Result |
 | --- | --- |
-| `testDebugUnitTest` | 59 tests, 0 failed (includes skill parser, HTTP policy, device actions, OpenAI SSE, orchestration protocol, RAM limits) |
+| `testDebugUnitTest` | 63 tests, 0 failed (includes skill parser, HTTP policy, device actions, OpenAI SSE, orchestration protocol, RAM limits) |
 | `lintRelease` | 0 errors, 67 warnings |
 | `connectedDebugAndroidTest` | 6 tests, 0 failed on `lwe_test` |
-| `lintRelease` | 0 errors, 69 warnings |
+| `lintRelease` | 0 errors, 71 warnings |
 | `/parallel` | Both branches returned (`alpha`, `beta`) on Gemma 3 1B; sequential on the 2.5 GB emulator |
 | `/handoff` | `handoff ok` from Gemma 3 1B; confirmation path for device actions covered by unit tests |
 | Skills | 3 starter skills installed from the public registry; `/` menu lists them |
@@ -581,7 +623,8 @@ and separately controlled.
 | Chat widget | Placed on launcher, live transcript rendered, Reply focused the overlay input |
 | Automatic subagents | Model emitted the tool line without a slash command; two branch results displayed; marker suppressed from chat |
 | Automatic handoff | Model emitted the handoff line without a slash command; secondary model ran; invalid device-action output is replaced with a clean message |
-| Release | `3.1.0` / `versionCode 5`; signed AAB with `debugSymbolLevel = FULL`; `jarsigner` and `bundletool` verified |
+| Device actions skill | Seeded skill visible offline; local model returned `open_app com.android.settings`; confirmation opened Settings on `lwe_test` |
+| Release | `3.2.0` / `versionCode 6`; signed AAB with `debugSymbolLevel = FULL`; `jarsigner` and `bundletool` verified |
 
 MobileActions-270M real-weight smoke test is the one external gap: the repository is gated behind a
 Hugging Face token and license acceptance. The catalog entry, parser, action allow-list, confirmation
@@ -621,3 +664,6 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-06 | 3.1 automatic orchestration | Added separate auto-subagent/auto-handoff settings, model tool protocol, streaming filter and service execution; 59 JVM tests |
 | 2026-12-06 | 3.1 E2E | Automatic parallel returned two branch results; automatic handoff marker triggered the secondary model; device-action fallback validated |
 | 2026-12-06 | 3.1 release | `3.1.0` / `versionCode 5` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v5-signed.aab` |
+| 2026-12-07 | 3.2 Device actions skill | Bundled asset seed, registry entry, nine-action parser/executor, confirmation UI and camera permission; 63 JVM tests |
+| 2026-12-07 | 3.2 E2E | `/device-actions open the Android settings app` produced a confirmation dialog and opened Settings |
+| 2026-12-07 | 3.2 release | `3.2.0` / `versionCode 6` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v6-signed.aab` |

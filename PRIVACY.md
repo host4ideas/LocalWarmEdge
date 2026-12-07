@@ -1,6 +1,6 @@
 # Privacy Policy — LocalWarmEdge
 
-_Last updated: December 6, 2026_
+_Last updated: December 7, 2026_
 
 LocalWarmEdge is an offline-first Android application. It does not operate a developer server,
 require an account, or collect telemetry. Optional features let **you** connect the app to services
@@ -55,9 +55,18 @@ your device and sends no data to the developer. Device actions proposed by a han
 the confirmation dialog before anything is launched. Automatic orchestration does not apply to
 Remote AI mode.
 
+## Device actions skill
+
+The bundled **Device actions** skill turns a request into one JSON action. The app validates it
+against a fixed allowlist and asks for confirmation before opening an app, URL or settings page,
+sharing text, composing an email/contact/calendar draft, showing a map location, or turning the
+flashlight on or off. The model never gets raw OS or shell access. Android's own UI completes
+contact, email and calendar drafts.
+
 ## Permissions
 
 - `INTERNET`: optional model download, skill install, MCP, remote AI, and the local preview server.
+- `CAMERA`: only to toggle the flashlight after you confirm a Device actions request.
 - `POST_NOTIFICATIONS`: visible keep-alive notification with the "Unload RAM" action.
 - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` / `FOREGROUND_SERVICE_SPECIAL_USE`: hold a
   user-selected model hot in RAM and index local folders.

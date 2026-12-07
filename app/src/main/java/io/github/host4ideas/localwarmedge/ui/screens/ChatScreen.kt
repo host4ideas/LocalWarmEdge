@@ -15,8 +15,10 @@
  */
 package io.github.host4ideas.localwarmedge.ui.screens
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.speech.RecognizerIntent
@@ -24,6 +26,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -163,6 +166,11 @@ fun ChatScreen(
     ) { uri ->
         if (uri != null) viewModel.attachImage(uri)
     }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) viewModel.executePendingDeviceAction()
+    }
 
     fun launchVoice() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -291,12 +299,43 @@ fun ChatScreen(
             title = { Text("Confirm device action") },
             text = {
                 Text(
-                    "${action.label}\n\n${action.type}: ${action.value}\n\n" +
-                        "LocalWarmEdge never runs a device action without this confirmation.",
+                    buildString {
+                        append(action.label)
+                        if (action.args.isNotEmpty()) {
+                            append("\n")
+                            action.args.forEach { (key, value) ->
+                                if (value.isNotBlank()) {
+                                    append("\n${key.replace('_', ' ')}: $value")
+                                }
+                            }
+                        } else if (action.value.isNotBlank()) {
+                            append("\n${action.type}: ${action.value}")
+                        }
+                        append(
+                            "\n\nLocalWarmEdge never runs a device action without this " +
+                                "confirmation.",
+                        )
+                    },
                 )
             },
             confirmButton = {
-                TextButton(onClick = viewModel::executePendingDeviceAction) {
+                TextButton(
+                    onClick = {
+                        val needsCamera = action.type == "flashlight_on" ||
+                            action.type == "flashlight_off"
+                        if (
+                            needsCamera &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.CAMERA,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        } else {
+                            viewModel.executePendingDeviceAction()
+                        }
+                    },
+                ) {
                     Text("Execute")
                 }
             },
