@@ -62,7 +62,7 @@ WHAT YOU NEED
 • Optional network features require your own endpoints and, for gated models, your own Hugging Face token and license acceptance.
 • The app interface is currently in English.
 
-LocalWarmEdge is Apache-2.0 open source. AI output can be wrong: verify important answers and use the in-app feedback link to report harmful or broken output. It is not a substitute for professional medical, legal or financial advice.
+LocalWarmEdge is AGPL-3.0 open source. AI output can be wrong: verify important answers and use the in-app feedback link to report harmful or broken output. It is not a substitute for professional medical, legal or financial advice.
 ```
 
 ---
@@ -118,7 +118,7 @@ LO QUE NECESITAS
 • Las funciones de red opcionales requieren tus propios endpoints y, para modelos restringidos, tu token de Hugging Face y la aceptación de la licencia.
 • La interfaz de la app está actualmente en inglés.
 
-LocalWarmEdge es código abierto con licencia Apache-2.0. La IA puede equivocarse: verifica las respuestas importantes y usa el enlace para enviar comentarios de la app e informar de respuestas dañinas o incorrectas. No sustituye el consejo médico, legal o financiero profesional.
+LocalWarmEdge es código abierto con licencia AGPL-3.0. La IA puede equivocarse: verifica las respuestas importantes y usa el enlace para enviar comentarios de la app e informar de respuestas dañinas o incorrectas. No sustituye el consejo médico, legal o financiero profesional.
 ```
 
 ---
@@ -174,7 +174,7 @@ CE QU'IL VOUS FAUT
 • Les fonctions réseau facultatives nécessitent vos propres endpoints et, pour les modèles restreints, votre jeton Hugging Face et l'acceptation de la licence.
 • L'interface de l'application est actuellement en anglais.
 
-LocalWarmEdge est un logiciel libre sous licence Apache-2.0. L'IA peut se tromper : vérifiez les réponses importantes et utilisez le lien de signalement intégré pour signaler un contenu dangereux ou incorrect. Elle ne remplace pas un avis médical, juridique ou financier professionnel.
+LocalWarmEdge est un logiciel libre sous licence AGPL-3.0. L'IA peut se tromper : vérifiez les réponses importantes et utilisez le lien de signalement intégré pour signaler un contenu dangereux ou incorrect. Elle ne remplace pas un avis médical, juridique ou financier professionnel.
 ```
 
 ---
@@ -230,7 +230,7 @@ WAS SIE BRAUCHEN
 • Optionale Netzwerkfunktionen benötigen eigene Endpoints und für geschützte Modelle Ihren Hugging-Face-Token sowie die Annahme der Lizenz.
 • Die Benutzeroberfläche der App ist derzeit auf Englisch.
 
-LocalWarmEdge ist Open Source unter Apache-2.0. KI kann Fehler machen: Prüfen Sie wichtige Antworten und nutzen Sie den Feedback-Link in der App, um schädliche oder falsche Ausgaben zu melden. Die App ersetzt keine professionelle medizinische, rechtliche oder finanzielle Beratung.
+LocalWarmEdge ist Open Source unter AGPL-3.0. KI kann Fehler machen: Prüfen Sie wichtige Antworten und nutzen Sie den Feedback-Link in der App, um schädliche oder falsche Ausgaben zu melden. Die App ersetzt keine professionelle medizinische, rechtliche oder finanzielle Beratung.
 ```
 
 ---

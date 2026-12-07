@@ -34,7 +34,7 @@ libraries for `arm64-v8a` and `x86_64`.
 - Add or update unit tests for pure logic and instrumented E2E tests for user-visible flows.
 - Run `./gradlew testDebugUnitTest` and, when possible, `connectedDebugAndroidTest`.
 - Update `README.md` when behavior, permissions or supported formats change.
-- Preserve Apache-2.0 headers on new source files.
+- Preserve AGPL-3.0-only headers on new source files.
 
 ## Reporting security issues
 

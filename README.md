@@ -6,10 +6,10 @@
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![LiteRT-LM](https://img.shields.io/badge/LiteRT--LM-0.20.1-FF8A3D)](https://github.com/google-ai-edge/LiteRT-LM)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
-[![License](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![Telemetry](https://img.shields.io/badge/telemetry-zero-4ADE80)](#privacy--zero-telemetry)
 
-LocalWarmEdge is a clean-room, Apache-2.0 Android app that loads user-supplied **`.litertlm`** models with
+LocalWarmEdge is a clean-room, AGPL-3.0 Android app that loads user-supplied **`.litertlm`** models with
 [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) and keeps the right conversation **hot in RAM**.
 Instead of launching a full app and waiting for weights to load, a Glance widget opens a translucent
 bottom-sheet prompt, reuses a pre-initialized engine, and streams the first token from a conversation
@@ -459,11 +459,13 @@ criteria, scope decisions and verification evidence in
 
 ## License
 
-Licensed under the **Apache License, Version 2.0**. See [LICENSE](LICENSE).
+Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)**. See
+[LICENSE](LICENSE) and the [license-change notice](LICENSE-CHANGE.md).
 
-You may use, modify and distribute the code, including commercially, provided you preserve the
-license and notices. Model weights have their own licenses — check each model card before shipping.
-Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+You may use, modify and distribute the code under AGPL-3.0-only. If you run a modified version as a
+network service, the AGPL requires you to offer the corresponding source to its users. Model weights
+have their own licenses — check each model card before shipping. Third-party components are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Acknowledgements
 

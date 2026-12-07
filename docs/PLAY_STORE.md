@@ -142,7 +142,7 @@ Then test the **release** build, not only debug:
 2. App name: **LocalWarmEdge** (or a unique variant if taken).
 3. Default language: English (United States).
 4. App or game: **App**.
-5. Free or paid: **Free** (the code is Apache-2.0; do not introduce hidden purchases).
+5. Free or paid: **Free** (the code is AGPL-3.0-only; do not introduce hidden purchases).
 6. Accept the developer program policies and US export declarations.
 7. Set the package name only through the first AAB upload — do not create a placeholder package.
 

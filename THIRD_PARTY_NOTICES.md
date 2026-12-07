@@ -1,8 +1,9 @@
 # Third-party notices
 
-LocalWarmEdge is licensed under the Apache License, Version 2.0. It depends on the following
-open-source projects and runtime components. Model weights are **not** distributed with this app;
-each model has its own license on its model card.
+LocalWarmEdge is licensed under the GNU Affero General Public License v3.0
+(AGPL-3.0-only). It depends on the following open-source projects and runtime
+components. Model weights are **not** distributed with this app; each model has its
+own license on its model card.
 
 | Component | Use | License |
 | --- | --- | --- |
@@ -18,5 +19,7 @@ each model has its own license on its model card.
 | Material Symbols / Material Icons | UI icons | Apache-2.0 |
 | [Gson](https://github.com/google/gson) | Transitive dependency of LiteRT-LM | Apache-2.0 |
 
-If you redistribute a modified version, retain the Apache-2.0 license and notices and comply with
-the licenses of any model files, fonts or assets you add.
+If you redistribute a modified version, retain the AGPL-3.0-only license and notices
+and comply with the licenses of any model files, fonts or assets you add. If you run a
+modified version as a network service, the AGPL requires you to offer its corresponding
+source to users.
