@@ -36,7 +36,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 | P8 | Chat transcript widget | DONE | P0 | `Chat with LocalWarmEdge` placed on launcher, rendered live transcript; Reply opened the overlay with the input focused. |
 | P9 | Integration, store assets, release | DONE | P0-P8 | `3.0.0` / `versionCode 4`; signed AAB + symbols verified; 44 JVM, 6 connected, lint 0 errors; localized listing/release notes; AAB copied to `AndroidKeys` |
 | P10 | Automatic model-directed orchestration | DONE | P2, P3 | Separate settings for automatic subagents and automatic handoff; warm model emits a local tool line; app executes and returns branch/handoff output. Verified automatic 2-branch run and automatic handoff trigger on the emulator; 59 JVM tests. |
-| P11 | Bundled Device actions skill | DONE | P4 | `/device-actions` skill seeded from assets, registry entry added, nine action types validated and confirmation-gated; verified on the emulator by opening Android Settings from a local model JSON action; 63 JVM tests. |
+| P11 | Bundled Device actions skill | DONE | P4 | `/device-actions` skill seeded from assets, registry entry added, ten action types validated and confirmation-gated; verified on the emulator by opening Android Settings from a local model JSON action; 63 JVM tests. |
 
 ## 3.0 delivery scope
 
@@ -568,7 +568,7 @@ it and asks for confirmation.
   context, forces the local model path, and passes a `deviceActions` flag through the service.
 - `AiWarmService` suppresses the raw JSON stream, parses the completion, emits
   `WarmEvent.DeviceActionProposed`, and stores a friendly "confirm it in the dialog" message.
-- Extended `DeviceActionParser`/executor for nine actions: open app, open URL, open settings page,
+- Extended `DeviceActionParser`/executor for ten actions: open app, open URL, open settings page,
   share text, flashlight on/off, create contact, compose email, show map location and create calendar
   event draft.
 - Added `CAMERA` permission, requested only when a flashlight action is confirmed.
@@ -664,6 +664,6 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-06 | 3.1 automatic orchestration | Added separate auto-subagent/auto-handoff settings, model tool protocol, streaming filter and service execution; 59 JVM tests |
 | 2026-12-06 | 3.1 E2E | Automatic parallel returned two branch results; automatic handoff marker triggered the secondary model; device-action fallback validated |
 | 2026-12-06 | 3.1 release | `3.1.0` / `versionCode 5` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v5-signed.aab` |
-| 2026-12-07 | 3.2 Device actions skill | Bundled asset seed, registry entry, nine-action parser/executor, confirmation UI and camera permission; 63 JVM tests |
+| 2026-12-07 | 3.2 Device actions skill | Bundled asset seed, registry entry, ten-action parser/executor, confirmation UI and camera permission; 63 JVM tests |
 | 2026-12-07 | 3.2 E2E | `/device-actions open the Android settings app` produced a confirmation dialog and opened Settings |
 | 2026-12-07 | 3.2 release | `3.2.0` / `versionCode 6` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v6-signed.aab` |
