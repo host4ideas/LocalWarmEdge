@@ -141,6 +141,8 @@ fun ChatScreen(
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
     val skills by viewModel.skills.collectAsStateWithLifecycle()
     val pendingDeviceAction by viewModel.pendingDeviceAction.collectAsStateWithLifecycle()
+    val pendingCodingTask by viewModel.pendingCodingTask.collectAsStateWithLifecycle()
+    val terminalProjectPath by viewModel.terminalProjectPath.collectAsStateWithLifecycle()
 
     val effectiveModelPath = activeProfile?.modelPath?.takeIf { it.isNotBlank() } ?: activeModelPath
     val hasModel = effectiveModelPath != null && models.any { it.path == effectiveModelPath }
@@ -264,6 +266,12 @@ fun ChatScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                item {
+                    AssistChip(
+                        onClick = { input = "/code " },
+                        label = { Text("/code", maxLines = 1) },
+                    )
+                }
                 items(skills, key = { it.id }) { skill ->
                     AssistChip(
                         onClick = { input = "/${skill.id} " },
@@ -341,6 +349,31 @@ fun ChatScreen(
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissPendingDeviceAction) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    pendingCodingTask?.let { task ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissCodingTask,
+            title = { Text("Run coding agent?") },
+            text = {
+                Text(
+                    "The coding agent can run shell commands in the Termux project without " +
+                        "asking again for each command. It may create or edit files there.\n\n" +
+                        "Project: ${terminalProjectPath ?: "not selected"}\n\n" +
+                        "Task: ${task.take(400)}",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::approveCodingTask) {
+                    Text("Run")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissCodingTask) {
                     Text("Cancel")
                 }
             },

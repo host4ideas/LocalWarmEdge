@@ -25,6 +25,8 @@ import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
 import io.github.host4ideas.localwarmedge.core.AgentLimits
 import io.github.host4ideas.localwarmedge.core.CatalogModel
 import io.github.host4ideas.localwarmedge.core.ChatImageStore
+import io.github.host4ideas.localwarmedge.core.CodingAgent
+import io.github.host4ideas.localwarmedge.core.CodingEvent
 import io.github.host4ideas.localwarmedge.core.DeviceAction
 import io.github.host4ideas.localwarmedge.core.DeviceActionParser
 import io.github.host4ideas.localwarmedge.core.ExtensionsStore
@@ -39,6 +41,9 @@ import io.github.host4ideas.localwarmedge.core.McpTool
 import io.github.host4ideas.localwarmedge.core.RemoteEndpoint
 import io.github.host4ideas.localwarmedge.core.Skill
 import io.github.host4ideas.localwarmedge.core.SkillParser
+import io.github.host4ideas.localwarmedge.core.TerminalMode
+import io.github.host4ideas.localwarmedge.core.TerminalProject
+import io.github.host4ideas.localwarmedge.core.TerminalProjectResolver
 import io.github.host4ideas.localwarmedge.core.WarmTtl
 import io.github.host4ideas.localwarmedge.data.db.InferenceBackend
 import io.github.host4ideas.localwarmedge.data.db.ChatMessage
@@ -139,6 +144,17 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     val autoHandoff: StateFlow<Boolean> = settings.autoHandoff
     val secondaryModelPath: StateFlow<String?> = settings.secondaryModelPath
     val remoteEnabled: StateFlow<Boolean> = settings.remoteEnabled
+    val terminalMode: StateFlow<TerminalMode> = settings.terminalMode
+    val terminalProjectUri: StateFlow<String?> = settings.terminalProjectUri
+    val terminalProjectPath: StateFlow<String?> = settings.terminalProjectPath
+
+    private val _termuxAvailable = MutableStateFlow(container.termuxBridge.isAvailable())
+    val termuxAvailable: StateFlow<Boolean> = _termuxAvailable.asStateFlow()
+
+    private val _pendingCodingTask = MutableStateFlow<String?>(null)
+    val pendingCodingTask: StateFlow<String?> = _pendingCodingTask.asStateFlow()
+
+    private var codingJob: Job? = null
 
     private val _skills = MutableStateFlow(container.extensions.skills())
     val skills: StateFlow<List<Skill>> = _skills.asStateFlow()
@@ -332,6 +348,12 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     fun stopStreaming() {
         val current = _streaming.value ?: return
+        if (current.requestId.startsWith("code-")) {
+            codingJob?.cancel()
+            codingJob = null
+            _streaming.value = null
+            return
+        }
         if (current.requestId.startsWith("remote-")) {
             remoteJob?.cancel()
             remoteJob = null
@@ -356,6 +378,10 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         }
         prompt.startsWith("/mcp ") -> {
             submitMcp(prompt.removePrefix("/mcp ").trim(), profile)
+            true
+        }
+        prompt.startsWith("/code ") -> {
+            submitCodingTask(prompt.removePrefix("/code ").trim(), profile)
             true
         }
         else -> false
@@ -582,6 +608,195 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                 }
             }
         }
+    }
+
+    fun setTerminalMode(mode: TerminalMode) = settings.setTerminalMode(mode)
+
+    fun setTerminalProject(uri: Uri) {
+        val project = TerminalProjectResolver.fromTreeUri(app, uri)
+        if (project == null) {
+            _uiMessages.tryEmit(
+                "Choose a folder on primary storage, for example Documents/LocalWarmEdge.",
+            )
+            return
+        }
+        settings.setTerminalProject(project.treeUri, project.path)
+        _uiMessages.tryEmit("Terminal project: ${project.path}")
+    }
+
+    fun clearTerminalProject() {
+        settings.setTerminalProject(null, null)
+    }
+
+    fun refreshTermux() {
+        _termuxAvailable.value = container.termuxBridge.isAvailable()
+    }
+
+    fun openTermux() {
+        if (!container.termuxBridge.openTerminal()) {
+            _uiMessages.tryEmit("Termux is not installed. Install it from F-Droid or GitHub.")
+        }
+    }
+
+    fun testTerminal() {
+        val project = currentTerminalProject()
+        if (project == null) {
+            _uiMessages.tryEmit("Choose a project folder first.")
+            return
+        }
+        viewModelScope.launch {
+            _uiMessages.tryEmit("Testing Termux…")
+            val result = withContext(Dispatchers.IO) {
+                container.termuxBridge.run(project, "pwd && echo LWE_TERMUX_OK")
+            }
+            _uiMessages.tryEmit(
+                when {
+                    result.error != null -> "Terminal: ${result.error}"
+                    result.exitCode == 0 -> "Terminal OK: ${result.output.take(160)}"
+                    else -> "Terminal exit ${result.exitCode}: ${result.output.take(160)}"
+                },
+            )
+        }
+    }
+
+    fun dismissCodingTask() {
+        _pendingCodingTask.value = null
+    }
+
+    fun approveCodingTask() {
+        val task = _pendingCodingTask.value ?: return
+        val profile = activeProfile.value ?: return
+        _pendingCodingTask.value = null
+        startCodingAgent(task, profile)
+    }
+
+    private fun submitCodingTask(task: String, profile: PreloadedChat) {
+        if (task.isBlank()) {
+            _uiMessages.tryEmit("Use /code followed by the coding task.")
+            return
+        }
+        when (settings.terminalModeValue()) {
+            TerminalMode.OFF -> {
+                _uiMessages.tryEmit("Enable the coding terminal in Tools first.")
+                return
+            }
+            TerminalMode.ASK -> {
+                if (currentTerminalProject() == null) {
+                    _uiMessages.tryEmit("Choose a project folder in Tools first.")
+                    return
+                }
+                if (_remoteEndpoint.value == null) {
+                    _uiMessages.tryEmit("Add a remote AI endpoint for the coding agent first.")
+                    return
+                }
+                if (!container.termuxBridge.isAvailable()) {
+                    _uiMessages.tryEmit("Termux is not installed.")
+                    return
+                }
+                _pendingCodingTask.value = task
+                return
+            }
+            TerminalMode.AUTO -> startCodingAgent(task, profile)
+        }
+    }
+
+    private fun startCodingAgent(task: String, profile: PreloadedChat) {
+        val endpoint = _remoteEndpoint.value
+        if (endpoint == null) {
+            _uiMessages.tryEmit("Add a remote AI endpoint for the coding agent first.")
+            return
+        }
+        val project = currentTerminalProject()
+        if (project == null) {
+            _uiMessages.tryEmit("Choose a project folder in Tools first.")
+            return
+        }
+        if (!container.termuxBridge.isAvailable()) {
+            _uiMessages.tryEmit("Termux is not installed.")
+            return
+        }
+        codingJob?.cancel()
+        val requestId = "code-${System.nanoTime()}"
+        _streaming.value = StreamingUi(
+            requestId = requestId,
+            profileId = profile.id,
+            status = "Coding agent starting…",
+        )
+        codingJob = viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                container.chatRepository.addUserMessage(profile.id, "/code $task")
+            }
+            try {
+                val agent = CodingAgent(container.remoteClient, container.termuxBridge)
+                val result = agent.run(
+                    endpoint = endpoint,
+                    token = container.secureTokenStore.getSecret("remote_token"),
+                    task = task,
+                    project = project,
+                ) { event ->
+                    val current = _streaming.value ?: return@run
+                    _streaming.value = when (event) {
+                        is CodingEvent.Command -> current.copy(
+                            status = "Running: ${event.command.take(90)}",
+                        )
+                        is CodingEvent.Output -> current.copy(
+                            status = if (event.error != null) {
+                                "Command error: ${event.error.take(90)}"
+                            } else {
+                                "Command finished (exit ${event.exitCode ?: "?"})"
+                            },
+                        )
+                        is CodingEvent.Notice -> current.copy(status = event.message)
+                    }
+                }
+                val answer = buildString {
+                    append(result.finalText.trim())
+                    if (result.steps.isNotEmpty()) {
+                        append("\n\n— Coding agent: ${result.steps.size} command(s) in ")
+                        append(project.displayName)
+                        result.steps.forEachIndexed { index, step ->
+                            append("\n${index + 1}. `")
+                            append(step.command.replace('`', '\'').take(100))
+                            append("` → ")
+                            append(step.exitCode?.toString() ?: "?")
+                        }
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(profile.id, answer)
+                }
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) {
+                    withContext(Dispatchers.IO) {
+                        container.chatRepository.addAssistantMessage(
+                            profile.id,
+                            "Coding agent stopped.",
+                        )
+                    }
+                }
+            } catch (error: Exception) {
+                withContext(Dispatchers.IO) {
+                    container.chatRepository.addAssistantMessage(
+                        profile.id,
+                        "Coding agent failed: ${error.message ?: "unknown error"}",
+                        isError = true,
+                    )
+                }
+            } finally {
+                _streaming.value = null
+                codingJob = null
+            }
+        }
+    }
+
+    private fun currentTerminalProject(): TerminalProject? {
+        val uri = settings.terminalProjectUriValue() ?: return null
+        val path = settings.terminalProjectPathValue() ?: return null
+        return TerminalProject(
+            treeUri = uri,
+            path = path,
+            displayName = path.substringAfterLast('/').ifBlank { "Project" },
+        )
     }
 
     private fun sendRemote(prompt: String, profile: PreloadedChat, extraContext: String? = null) {

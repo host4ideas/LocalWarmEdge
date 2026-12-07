@@ -175,7 +175,7 @@ class McpClient {
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "application/json, text/event-stream")
-            setRequestProperty("User-Agent", "LocalWarmEdge/3.0")
+            setRequestProperty("User-Agent", "LocalWarmEdge/3.3")
             if (!token.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer $token")
             }

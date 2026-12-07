@@ -37,6 +37,13 @@ enum class WarmTtl(
     ALWAYS("Always warm", null, alwaysWarm = true),
 }
 
+/** How much autonomy the coding agent gets in the selected Termux project folder. */
+enum class TerminalMode(val label: String) {
+    OFF("Off"),
+    ASK("Ask"),
+    AUTO("Auto"),
+}
+
 /**
  * Non-secret preferences. The optional Hugging Face token lives exclusively in
  * [SecureTokenStore] (EncryptedSharedPreferences backed by the Android Keystore).
@@ -104,6 +111,23 @@ class SettingsRepository(context: Context) {
         prefs.getBoolean(KEY_REMOTE_ENABLED, false),
     )
     val remoteEnabled: StateFlow<Boolean> = _remoteEnabled.asStateFlow()
+
+    private val _terminalMode = MutableStateFlow(
+        TerminalMode.entries.firstOrNull {
+            it.name == prefs.getString(KEY_TERMINAL_MODE, null)
+        } ?: TerminalMode.OFF,
+    )
+    val terminalMode: StateFlow<TerminalMode> = _terminalMode.asStateFlow()
+
+    private val _terminalProjectUri = MutableStateFlow(
+        prefs.getString(KEY_TERMINAL_PROJECT_URI, null),
+    )
+    val terminalProjectUri: StateFlow<String?> = _terminalProjectUri.asStateFlow()
+
+    private val _terminalProjectPath = MutableStateFlow(
+        prefs.getString(KEY_TERMINAL_PROJECT_PATH, null),
+    )
+    val terminalProjectPath: StateFlow<String?> = _terminalProjectPath.asStateFlow()
 
     fun setActiveProfileId(id: Long) {
         prefs.edit().putLong(KEY_ACTIVE_PROFILE, id).apply()
@@ -188,6 +212,20 @@ class SettingsRepository(context: Context) {
         _remoteEnabled.value = enabled
     }
 
+    fun setTerminalMode(mode: TerminalMode) {
+        prefs.edit().putString(KEY_TERMINAL_MODE, mode.name).apply()
+        _terminalMode.value = mode
+    }
+
+    fun setTerminalProject(uri: String?, path: String?) {
+        prefs.edit()
+            .putString(KEY_TERMINAL_PROJECT_URI, uri)
+            .putString(KEY_TERMINAL_PROJECT_PATH, path)
+            .apply()
+        _terminalProjectUri.value = uri
+        _terminalProjectPath.value = path
+    }
+
     fun warmTtlValue(): WarmTtl = _warmTtl.value
 
     fun activeProfileIdValue(): Long = _activeProfileId.value
@@ -214,6 +252,12 @@ class SettingsRepository(context: Context) {
 
     fun remoteEnabledValue(): Boolean = _remoteEnabled.value
 
+    fun terminalModeValue(): TerminalMode = _terminalMode.value
+
+    fun terminalProjectUriValue(): String? = _terminalProjectUri.value
+
+    fun terminalProjectPathValue(): String? = _terminalProjectPath.value
+
     private companion object {
         const val PREFS_NAME = "localwarmedge_settings"
         const val KEY_ACTIVE_PROFILE = "active_profile_id"
@@ -229,5 +273,8 @@ class SettingsRepository(context: Context) {
         const val KEY_AUTO_HANDOFF = "auto_handoff"
         const val KEY_SECONDARY_MODEL = "secondary_model_path"
         const val KEY_REMOTE_ENABLED = "remote_enabled"
+        const val KEY_TERMINAL_MODE = "terminal_mode"
+        const val KEY_TERMINAL_PROJECT_URI = "terminal_project_uri"
+        const val KEY_TERMINAL_PROJECT_PATH = "terminal_project_path"
     }
 }

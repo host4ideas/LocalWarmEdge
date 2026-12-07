@@ -24,6 +24,7 @@ import io.github.host4ideas.localwarmedge.core.RemoteChatClient
 import io.github.host4ideas.localwarmedge.core.SecondaryModelRunner
 import io.github.host4ideas.localwarmedge.core.SecureTokenStore
 import io.github.host4ideas.localwarmedge.core.SettingsRepository
+import io.github.host4ideas.localwarmedge.core.TermuxBridge
 import io.github.host4ideas.localwarmedge.data.db.AppDatabase
 import io.github.host4ideas.localwarmedge.data.repository.ChatRepository
 import io.github.host4ideas.localwarmedge.data.repository.DocumentRepository
@@ -50,6 +51,7 @@ class AppContainer(context: Context) {
     val remoteClient = RemoteChatClient()
     val mcpClient = McpClient()
     val lanWebServer = LanWebServer(appContext)
+    val termuxBridge = TermuxBridge(appContext)
 
     val database: AppDatabase by lazy { AppDatabase.build(appContext) }
     val preloadedChatRepository = PreloadedChatRepository(database.preloadedChatDao())

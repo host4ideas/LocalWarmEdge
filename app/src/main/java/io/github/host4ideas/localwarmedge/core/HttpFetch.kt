@@ -41,7 +41,7 @@ object HttpFetch {
             readTimeout = TIMEOUT_MS
             instanceFollowRedirects = true
             setRequestProperty("Accept", "text/plain, application/json, text/markdown, */*")
-            setRequestProperty("User-Agent", "LocalWarmEdge/3.0 (+https://github.com/host4ideas/LocalWarmEdge)")
+            setRequestProperty("User-Agent", "LocalWarmEdge/3.3 (+https://github.com/host4ideas/LocalWarmEdge)")
             if (!token.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer ${token.trim()}")
             }

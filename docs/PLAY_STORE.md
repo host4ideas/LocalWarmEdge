@@ -184,9 +184,10 @@ Keep the "models are not bundled" requirement in every language.
 
 #### Release notes
 
-Use the localized 3.2 "What's new" copy in
-[`../store-assets/release-notes-3.2.md`](../store-assets/release-notes-3.2.md). Each block is under
-Play's 500-character limit; paste the matching language when creating the release.
+Use the localized 3.3 "What's new" copy in
+[`../store-assets/release-notes-3.3.md`](../store-assets/release-notes-3.3.md). Each block is under
+Play's 500-character limit (452-485 characters); paste the matching language when creating the
+release.
 
 ---
 
@@ -238,6 +239,8 @@ For the current code:
   anything. All inference, prompts, chats, documents and embeddings remain on-device by default.
 - Optional features are user-initiated and send data only to destinations **the user configures**:
   - Remote AI sends the prompt and active system prompt to the user's OpenAI-compatible endpoint.
+  - The coding terminal sends the task, agent turns and command output to that same endpoint; the
+    commands themselves execute locally in the user-selected Termux project.
   - MCP sends tool arguments/results to the user's MCP server.
   - Skill install fetches the registry/skill URL supplied by the user.
   - The LAN preview server serves a user-selected folder, read-only, to the local network while the
@@ -294,7 +297,11 @@ foreground service or a new FGS type. Stop sharing closes the socket immediately
 - `WAKE_LOCK`: lets WorkManager finish local indexing.
 - `INTERNET`: optional model downloads, skill installs, MCP, remote AI and the user-started LAN
   preview server.
-- No `MANAGE_EXTERNAL_STORAGE`, no contacts/location/camera/microphone recording, no advertising ID.
+- `CAMERA`: only to toggle the flashlight after a confirmed Device actions request; no camera
+  preview or photo access.
+- `com.termux.permission.RUN_COMMAND`: only when the coding terminal is enabled and the user grants
+  it; lets the app ask Termux to run an approved command.
+- No `MANAGE_EXTERNAL_STORAGE`, no contacts/location/microphone recording, no advertising ID.
 
 ### Advertising ID
 

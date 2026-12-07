@@ -30,12 +30,77 @@ data class RemoteReply(
     val model: String,
 )
 
+data class RemoteTurn(
+    val role: String,
+    val content: String,
+)
+
 /**
  * Minimal OpenAI-compatible client used by the "remote compute" mode. It supports the streaming
  * chat-completions shape and a plain JSON response; the app remains a thin proxy around a server the
  * user explicitly configured.
  */
 class RemoteChatClient {
+    /**
+     * Blocking multi-turn completion used by the coding agent. Call it from Dispatchers.IO.
+     */
+    fun complete(
+        endpoint: RemoteEndpoint,
+        token: String?,
+        systemPrompt: String,
+        turns: List<RemoteTurn>,
+    ): String {
+        val base = endpoint.baseUrl.trim().trimEnd('/')
+        val url = HttpFetch.validate(
+            when {
+                base.endsWith("/v1/chat/completions") -> base
+                base.endsWith("/v1") -> "$base/chat/completions"
+                else -> "$base/v1/chat/completions"
+            },
+            allowPrivateHttp = true,
+        )
+        val messages = JSONArray().apply {
+            put(JSONObject().put("role", "system").put("content", systemPrompt))
+            turns.forEach { turn ->
+                put(JSONObject().put("role", turn.role).put("content", turn.content))
+            }
+        }
+        val body = JSONObject()
+            .put("model", endpoint.model.ifBlank { "default" })
+            .put("stream", false)
+            .put("messages", messages)
+            .toString()
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 30_000
+            readTimeout = 180_000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("User-Agent", "LocalWarmEdge/3.3")
+            if (!token.isNullOrBlank()) {
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+        }
+        try {
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val status = connection.responseCode
+            if (status !in 200..299) {
+                val detail = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                    ?.take(500)
+                throw IOException(
+                    "Remote server returned HTTP $status${detail?.let { ": $it" } ?: ""}.",
+                )
+            }
+            val raw = connection.inputStream.bufferedReader().use { it.readText() }
+            val text = OpenAiSseParser.fullText(raw).trim()
+            if (text.isBlank()) throw IOException("The remote server returned no text.")
+            return text
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun stream(
         endpoint: RemoteEndpoint,
         token: String?,
@@ -71,7 +136,7 @@ class RemoteChatClient {
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Accept", "text/event-stream, application/json")
-            setRequestProperty("User-Agent", "LocalWarmEdge/3.0")
+            setRequestProperty("User-Agent", "LocalWarmEdge/3.3")
             if (!token.isNullOrBlank()) {
                 setRequestProperty("Authorization", "Bearer $token")
             }

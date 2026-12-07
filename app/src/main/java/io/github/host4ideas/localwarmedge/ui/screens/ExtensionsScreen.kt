@@ -47,11 +47,13 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -75,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.host4ideas.localwarmedge.core.TerminalMode
 import io.github.host4ideas.localwarmedge.ui.MainViewModel
 import io.github.host4ideas.localwarmedge.ui.components.GradientHero
 import io.github.host4ideas.localwarmedge.ui.components.InfoChip
@@ -91,6 +94,9 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
     val allowHandoff by viewModel.allowHandoff.collectAsStateWithLifecycle()
     val autoSubagents by viewModel.autoSubagents.collectAsStateWithLifecycle()
     val autoHandoff by viewModel.autoHandoff.collectAsStateWithLifecycle()
+    val terminalMode by viewModel.terminalMode.collectAsStateWithLifecycle()
+    val terminalProjectPath by viewModel.terminalProjectPath.collectAsStateWithLifecycle()
+    val termuxAvailable by viewModel.termuxAvailable.collectAsStateWithLifecycle()
     val secondaryModelPath by viewModel.secondaryModelPath.collectAsStateWithLifecycle()
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
     val extensionBusy by viewModel.extensionBusy.collectAsStateWithLifecycle()
@@ -120,6 +126,21 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                 )
             }
             webFolderUri = uri.toString()
+        }
+    }
+
+    val terminalFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            viewModel.setTerminalProject(uri)
         }
     }
 
@@ -525,6 +546,81 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+
+        item {
+            SectionTitle(
+                "Coding terminal",
+                "Run /code in Termux. Auto mode executes commands without per-command prompts.",
+            )
+        }
+        item {
+            ExtensionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (termuxAvailable) "Termux detected" else "Termux not detected",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (terminalMode == TerminalMode.AUTO) InfoChip("AUTO", color = WarmGreen)
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TerminalMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = terminalMode == mode,
+                            onClick = { viewModel.setTerminalMode(mode) },
+                            label = { Text(mode.label) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    when (terminalMode) {
+                        TerminalMode.OFF -> "Terminal tools are disabled."
+                        TerminalMode.ASK -> "One approval is required before /code can run commands."
+                        TerminalMode.AUTO -> "The coding agent can run commands in the project without further prompts."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Project folder",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    terminalProjectPath ?: "Not selected",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row {
+                    OutlinedButton(onClick = { terminalFolderLauncher.launch(null) }) {
+                        Text("Choose folder")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = viewModel::openTermux) {
+                        Text("Open Termux")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = viewModel::testTerminal) {
+                        Text("Test")
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Use /code in Chat. Termux must allow external apps " +
+                        "(allow-external-apps=true) and grant LocalWarmEdge the Run commands " +
+                        "permission. Ask mode shows one approval per coding task; Auto runs the " +
+                        "agent's commands directly in the selected folder.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

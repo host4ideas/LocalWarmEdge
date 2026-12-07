@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.2.0 / versionCode 6** (Device actions skill on top of 3.1.0).
+> Current target: **3.3.0 / versionCode 7** (Termux coding terminal on top of 3.2.0).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -37,6 +37,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 | P9 | Integration, store assets, release | DONE | P0-P8 | `3.0.0` / `versionCode 4`; signed AAB + symbols verified; 44 JVM, 6 connected, lint 0 errors; localized listing/release notes; AAB copied to `AndroidKeys` |
 | P10 | Automatic model-directed orchestration | DONE | P2, P3 | Separate settings for automatic subagents and automatic handoff; warm model emits a local tool line; app executes and returns branch/handoff output. Verified automatic 2-branch run and automatic handoff trigger on the emulator; 59 JVM tests. |
 | P11 | Bundled Device actions skill | DONE | P4 | `/device-actions` skill seeded from assets, registry entry added, ten action types validated and confirmation-gated; verified on the emulator by opening Android Settings from a local model JSON action; 63 JVM tests. |
+| P12 | Termux coding terminal with Ask/Auto | DONE | P7 | `/code` multi-step agent runs commands in a Termux project through `RUN_COMMAND`; Ask approval and Auto execution verified end-to-end; 66 JVM tests. |
 
 ## 3.0 delivery scope
 
@@ -592,6 +593,53 @@ it and asks for confirmation.
 - Final release APK installed on `lwe_test`; package reports `versionCode=6`, `versionName=3.2.0`.
 - Localized 3.2 release notes: en 416, es 419, fr 436, de 458 characters.
 
+## P12 - Termux coding terminal with Ask/Auto
+
+**Status:** DONE - 2026-12-07
+
+### Goal
+Give the chat an opencode-style coding agent that can read, write, build and test code on the phone.
+The model proposes one shell command at a time, the app runs it in a user-selected Termux project and
+returns stdout, stderr and the exit code. Ask mode requires one approval per task; Auto mode runs the
+commands without per-command prompts. Off disables the terminal entirely.
+
+### Work
+- `TerminalMode` (`OFF`, `ASK`, `AUTO`), persisted project tree URI/path and Termux availability in
+  `SettingsRepository`/`MainViewModel`.
+- `TerminalProjectResolver` maps the Termux DocumentsProvider (`com.termux.documents`) to
+  `/data/data/com.termux/files/home/...` and primary-storage SAF trees to their shared-storage path.
+- `TerminalSafety` blocks root, `pm uninstall`, raw block-device writes, `mkfs`, `reboot` and `mount`.
+- `TermuxBridge` sends `com.termux.RUN_COMMAND` to `RunCommandService` with a result directory and
+  reads the `err-*`, `stdout-*`, `stderr-*`, `exit_code-*` and `errmsg-*` files through SAF.
+- `CodingAgent`/`CodingProtocol` implement a bounded 6-command `[[RUN]]` loop against the configured
+  OpenAI-compatible endpoint (`RemoteChatClient.complete`).
+- Tools → Coding terminal card: mode chips, folder picker, Open Termux and Test.
+- `/code task` slash chip in Chat; Ask confirmation dialog; Stop cancels the coding job.
+- README, privacy policy, manifest permission (`com.termux.permission.RUN_COMMAND`) and package
+  query updated. The unused pending-intent result service was removed in favour of result files.
+
+### Acceptance
+- Termux `RUN_COMMAND` permission is declared and can be granted; `allow-external-apps=true` is
+  documented.
+- `Test` returned `Terminal OK: /data/data/com.termux/files/home/projects/demo` / `LWE_TERMUX_OK`.
+- Auto mode `/code run a quick checks` produced a final answer and the step log
+  `pwd && echo LWE_AGENT_OK → 0` through a mock OpenAI-compatible endpoint.
+- Ask mode showed the "Run coding agent?" dialog with the project and task; approving it completed
+  the same agent loop.
+- Commands run only in the selected project; dangerous commands are rejected before Termux starts.
+- 66 JVM tests pass; `lintRelease` has 0 errors; 6 connected tests pass.
+
+### 3.3 release artifacts
+- Version `3.3.0` / `versionCode 7`.
+- Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
+  (SHA-256 `62AD90A1F891750925100A1426CF820A49327088534F2EB243B24FCDC758A589`), copied to
+  `C:\Users\Felix\AndroidKeys\localwarmedge-v7-signed.aab`.
+- Release APK SHA-256: `9E4EACEDCD0478427340698B32EE2F8D65FF295103D176609063104B54B39A92`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="7"`, `versionName="3.3.0"`.
+- `lintRelease`: 0 errors / 77 warnings; `connectedDebugAndroidTest`: 6 passed.
+- Final release APK installed on `lwe_test`; package reports `versionCode=7`, `versionName=3.3.0`.
+- Localized 3.3 release notes: en 452, es 483, fr 485, de 478 characters.
+
 ## Cross-cutting test matrix
 
 | Area | JVM | Instrumented | Manual |
@@ -604,14 +652,14 @@ it and asks for confirmation.
 | MCP | JSON-RPC/SSE/schema | Mock server | One real server |
 | Local web server | Path/range/MIME | Start/stop | Two-device LAN |
 | Remote AI | SSE/URL/auth | Mock server | One real endpoint |
-| Chat widget | — | — | Launcher/resize/update |
+| Coding terminal | Safety/path/protocol parsing | Compose mode switch | Termux RUN_COMMAND, Ask/Auto E2E |
+| Chat widget | - | - | Launcher/resize/update |
 
 ## 3.2 verification evidence
 
 | Check | Result |
 | --- | --- |
 | `testDebugUnitTest` | 63 tests, 0 failed (includes skill parser, HTTP policy, device actions, OpenAI SSE, orchestration protocol, RAM limits) |
-| `lintRelease` | 0 errors, 67 warnings |
 | `connectedDebugAndroidTest` | 6 tests, 0 failed on `lwe_test` |
 | `lintRelease` | 0 errors, 71 warnings |
 | `/parallel` | Both branches returned (`alpha`, `beta`) on Gemma 3 1B; sequential on the 2.5 GB emulator |
@@ -629,6 +677,20 @@ it and asks for confirmation.
 MobileActions-270M real-weight smoke test is the one external gap: the repository is gated behind a
 Hugging Face token and license acceptance. The catalog entry, parser, action allow-list, confirmation
 dialog and cross-model handoff path are implemented and tested.
+
+## 3.3 verification evidence
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest` | 66 tests, 0 failed (adds terminal path mapping, safety blocking and `[[RUN]]` protocol parsing) |
+| `lintRelease` | 0 errors, 77 warnings |
+| `connectedDebugAndroidTest` | 6 tests, 0 failed on `lwe_test` |
+| Termux setup | F-Droid Termux installed; `allow-external-apps=true`; `RUN_COMMAND` permission granted |
+| Project selection | Termux DocumentsProvider folder mapped to `/data/data/com.termux/files/home/projects/demo` |
+| Terminal test | `pwd && echo LWE_TERMUX_OK` returned `Terminal OK` with both output lines |
+| Auto mode | `/code run a quick checks` returned a final answer and step `pwd && echo LWE_AGENT_OK → 0` from the mock endpoint |
+| Ask mode | "Run coding agent?" dialog showed project/task; confirming ran the same loop and returned the final answer |
+| Release | `3.3.0` / `versionCode 7`; signed AAB with `debugSymbolLevel = FULL`; `jarsigner` and `bundletool` verified |
 
 ## Risks and mitigations
 
@@ -667,3 +729,6 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-07 | 3.2 Device actions skill | Bundled asset seed, registry entry, ten-action parser/executor, confirmation UI and camera permission; 63 JVM tests |
 | 2026-12-07 | 3.2 E2E | `/device-actions open the Android settings app` produced a confirmation dialog and opened Settings |
 | 2026-12-07 | 3.2 release | `3.2.0` / `versionCode 6` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v6-signed.aab` |
+| 2026-12-07 | 3.3 Termux terminal | SAF path mapping, command safety, `RUN_COMMAND` result-file bridge, 6-step `/code` agent, Ask/Auto UI and mode persistence; 66 JVM tests |
+| 2026-12-07 | 3.3 E2E | Terminal test returned `LWE_TERMUX_OK`; Auto `/code` and Ask approval both completed with step exit 0 |
+| 2026-12-07 | 3.3 release | `3.3.0` / `versionCode 7` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v7-signed.aab` |
