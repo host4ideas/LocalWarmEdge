@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         warmClient.connect()
-        viewModel.onAppOpened()
+        viewModel.onAppEntered()
     }
 
     override fun onStop() {

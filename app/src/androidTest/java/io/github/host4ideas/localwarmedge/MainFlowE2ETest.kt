@@ -132,8 +132,9 @@ class MainFlowE2ETest {
     fun sharedChatHistorySettingPersists() {
         composeRule.onNodeWithTag("tab_settings").performClick()
         composeRule.onNodeWithTag("settings_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_screen")
+            .performScrollToNode(hasTestTag("share_chat_history_switch"))
         composeRule.onNodeWithTag("share_chat_history_switch")
-            .performScrollTo()
             .assertIsOff()
         composeRule.onNodeWithTag("share_chat_history_switch").performClick()
         composeRule.onNodeWithTag("share_chat_history_switch").assertIsOn()
@@ -141,8 +142,9 @@ class MainFlowE2ETest {
         composeRule.activityRule.scenario.recreate()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tab_settings").performClick()
+        composeRule.onNodeWithTag("settings_screen")
+            .performScrollToNode(hasTestTag("share_chat_history_switch"))
         composeRule.onNodeWithTag("share_chat_history_switch")
-            .performScrollTo()
             .assertIsOn()
     }
 

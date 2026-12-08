@@ -93,6 +93,9 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val ttl by viewModel.warmTtl.collectAsStateWithLifecycle()
     val prewarmUnlock by viewModel.prewarmOnUnlock.collectAsStateWithLifecycle()
     val prewarmBoot by viewModel.prewarmOnBoot.collectAsStateWithLifecycle()
+    val warmOnEnter by viewModel.warmOnEnter.collectAsStateWithLifecycle()
+    val unloadOnClose by viewModel.unloadOnChatClose.collectAsStateWithLifecycle()
+    val warmOnInput by viewModel.warmOnInput.collectAsStateWithLifecycle()
     val shareChatHistory by viewModel.shareChatHistory.collectAsStateWithLifecycle()
     val documentFolderUri by viewModel.documentFolderUri.collectAsStateWithLifecycle()
     val chunkCount by viewModel.chunkCount.collectAsStateWithLifecycle()
@@ -156,7 +159,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
         item {
             SectionTitle(
                 title = "Warm behavior",
-                subtitle = "Controls the silent foreground keep-alive window.",
+                subtitle = "When the model loads, how long it stays warm and when it unloads.",
             )
         }
         item {
@@ -236,6 +239,55 @@ fun SettingsScreen(viewModel: MainViewModel) {
         }
 
         item {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "When the model warms",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SettingsSwitchRow(
+                        title = "Warm when I enter the app or chat",
+                        body = "Load the active chat when the app opens or the Chat tab returns. " +
+                            "Turn off to keep the model cold until you type or ask.",
+                        checked = warmOnEnter,
+                        testTag = "warm_on_enter_switch",
+                        onCheckedChange = {
+                            viewModel.setWarmOnEnter(it)
+                            if (it) askNotificationsIfNeeded()
+                        },
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    SettingsSwitchRow(
+                        title = "Unload when I close the chat",
+                        body = "Free RAM when you leave the Chat tab or dismiss the QuickOverlay. " +
+                            "Skipped while streaming and when Always warm is selected.",
+                        checked = unloadOnClose,
+                        testTag = "unload_on_close_switch",
+                        onCheckedChange = { viewModel.setUnloadOnChatClose(it) },
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    SettingsSwitchRow(
+                        title = "Warm when I start typing",
+                        body = "Start loading on the first keystroke, dictation or image attach, " +
+                            "before you press Send.",
+                        checked = warmOnInput,
+                        testTag = "warm_on_input_switch",
+                        onCheckedChange = {
+                            viewModel.setWarmOnInput(it)
+                            if (it) askNotificationsIfNeeded()
+                        },
+                    )
+                }
+            }
+        }
+
+        item {
             SectionTitle(
                 title = "Chat memory",
                 subtitle = "Optional context from your other local chats.",
@@ -265,7 +317,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
 
         item {
             SectionTitle(
-                title = "Startup",
+                title = "Background warm-up",
                 subtitle = "Optional conveniences. Android may defer background starts to save power.",
             )
         }

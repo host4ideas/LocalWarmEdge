@@ -29,8 +29,11 @@ Warm on-device AI, subagents, skills, MCP, widgets and private search.
 ```text
 LocalWarmEdge keeps a local AI model warm in RAM, so your next question opens without the usual cold start. Download a recommended model in one tap or import your own .litertlm file, then chat privately on your phone — even offline.
 
-NEW IN 3.4
-• Chat widgets — choose a preloaded chat in the chat widget or open one from the deck; the deck also has Warm and Unload. /code still runs the Termux coding agent with Ask/Auto modes.
+NEW IN 3.5
+• Two widgets — the 4×1 Quick AI Bar (Search Docs, Ask, Warm/Unload) and the 4×2 Preloaded Chat Deck with one stable Warm/Unload toggle. The old 4×4 transcript widget was retired.
+• Warm controls — choose warm on entry, unload on chat close, and warm when you start typing.
+• Collapsible reasoning — hidden by default in chat and the widget overlay, with a full-size Show/Hide control.
+• /code still runs the Termux coding agent with Ask/Auto modes.
 • Tools tab — one place for subagents, local model handoffs, skills, MCP servers, remote AI and a LAN preview server.
 • Parallel subagents — /parallel runs two independent local model tasks and returns both answers; low-RAM devices run them sequentially.
 • Model handoffs — /handoff executes a second installed model, including MobileActions-270M for confirmed device actions (open app, URL, settings or share text).
@@ -38,7 +41,7 @@ NEW IN 3.4
 • Skills and MCP — install Markdown skills from any HTTPS registry, or connect HTTP/SSE MCP servers and call their tools with /mcp.
 • Remote AI proxy — optionally send prompts to your own OpenAI-compatible endpoint. The app only acts as a client to the server you configure.
 • LAN preview — serve a generated site from your phone to other devices on the same Wi-Fi, read-only and only while you keep it running.
-• Chat transcript widget — a resizable conversation widget with Reply (keyboard-focused overlay) and Open.
+• Chat history — the former 4×4 home-screen transcript widget is gone; chats stay in the app and the translucent overlay.
 
 WHY IT FEELS DIFFERENT
 • Warm in RAM — keep a conversation ready for 5 minutes, 15 minutes, an hour, while charging, or until you unload the model.

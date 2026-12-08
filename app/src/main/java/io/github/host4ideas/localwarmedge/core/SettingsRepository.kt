@@ -73,6 +73,21 @@ class SettingsRepository(context: Context) {
     private val _prewarmOnBoot = MutableStateFlow(prefs.getBoolean(KEY_PREWARM_BOOT, false))
     val prewarmOnBoot: StateFlow<Boolean> = _prewarmOnBoot.asStateFlow()
 
+    private val _warmOnEnter = MutableStateFlow(prefs.getBoolean(KEY_WARM_ON_ENTER, true))
+    val warmOnEnter: StateFlow<Boolean> = _warmOnEnter.asStateFlow()
+
+    private val _unloadOnChatClose = MutableStateFlow(
+        prefs.getBoolean(KEY_UNLOAD_ON_CLOSE, false),
+    )
+    val unloadOnChatClose: StateFlow<Boolean> = _unloadOnChatClose.asStateFlow()
+
+    private val _warmOnInput = MutableStateFlow(prefs.getBoolean(KEY_WARM_ON_INPUT, true))
+    val warmOnInput: StateFlow<Boolean> = _warmOnInput.asStateFlow()
+
+    /** Transient: an explicit Unload should survive the next app/chat entry. */
+    private val _manualCold = MutableStateFlow(false)
+    val manualCold: StateFlow<Boolean> = _manualCold.asStateFlow()
+
     private val _documentFolderUri = MutableStateFlow(
         prefs.getString(KEY_DOCUMENT_FOLDER, null),
     )
@@ -157,6 +172,25 @@ class SettingsRepository(context: Context) {
         _prewarmOnBoot.value = enabled
     }
 
+    fun setWarmOnEnter(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WARM_ON_ENTER, enabled).apply()
+        _warmOnEnter.value = enabled
+    }
+
+    fun setUnloadOnChatClose(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_UNLOAD_ON_CLOSE, enabled).apply()
+        _unloadOnChatClose.value = enabled
+    }
+
+    fun setWarmOnInput(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_WARM_ON_INPUT, enabled).apply()
+        _warmOnInput.value = enabled
+    }
+
+    fun setManualCold(enabled: Boolean) {
+        _manualCold.value = enabled
+    }
+
     fun setDocumentFolderUri(uri: String?) {
         prefs.edit().putString(KEY_DOCUMENT_FOLDER, uri).apply()
         _documentFolderUri.value = uri
@@ -239,6 +273,14 @@ class SettingsRepository(context: Context) {
 
     fun prewarmOnBootValue(): Boolean = _prewarmOnBoot.value
 
+    fun warmOnEnterValue(): Boolean = _warmOnEnter.value
+
+    fun unloadOnChatCloseValue(): Boolean = _unloadOnChatClose.value
+
+    fun warmOnInputValue(): Boolean = _warmOnInput.value
+
+    fun manualColdValue(): Boolean = _manualCold.value
+
     fun documentFolderUriValue(): String? = _documentFolderUri.value
 
     fun shareChatHistoryValue(): Boolean = _shareChatHistory.value
@@ -268,6 +310,9 @@ class SettingsRepository(context: Context) {
         const val KEY_WARM_TTL = "warm_ttl"
         const val KEY_PREWARM_UNLOCK = "prewarm_on_unlock"
         const val KEY_PREWARM_BOOT = "prewarm_on_boot"
+        const val KEY_WARM_ON_ENTER = "warm_on_enter"
+        const val KEY_UNLOAD_ON_CLOSE = "unload_on_chat_close"
+        const val KEY_WARM_ON_INPUT = "warm_on_input"
         const val KEY_DOCUMENT_FOLDER = "document_folder_uri"
         const val KEY_SHARE_CHAT_HISTORY = "share_chat_history"
         const val KEY_ALLOW_SUBAGENTS = "allow_subagents"

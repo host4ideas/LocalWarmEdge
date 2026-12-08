@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,11 +103,11 @@ import io.github.host4ideas.localwarmedge.MainActivity
 import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
 import io.github.host4ideas.localwarmedge.ui.components.BrandMark
 import io.github.host4ideas.localwarmedge.ui.components.InfoChip
+import io.github.host4ideas.localwarmedge.ui.components.ReasoningBlock
 import io.github.host4ideas.localwarmedge.ui.components.WarmDot
 import io.github.host4ideas.localwarmedge.ui.components.WarmStatusPill
-import io.github.host4ideas.localwarmedge.ui.theme.CodeTextStyle
 import io.github.host4ideas.localwarmedge.ui.theme.LocalWarmEdgeTheme
-import io.github.host4ideas.localwarmedge.widget.WidgetSelection
+import io.github.host4ideas.localwarmedge.service.WarmStatusText
 import io.github.host4ideas.localwarmedge.widget.WidgetUpdater
 import kotlinx.coroutines.delay
 
@@ -124,6 +125,7 @@ class QuickOverlayActivity : ComponentActivity() {
     }
 
     private val warmClient get() = (application as LocalWarmEdgeApp).container.warmClient
+    private var openedFullApp = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,17 +150,11 @@ class QuickOverlayActivity : ComponentActivity() {
             }
             MODE_UNLOAD -> {
                 window.setWindowAnimations(0)
-                warmClient.unload()
+                warmClient.unload(manual = true)
                 Toast.makeText(this, "Warm model unloaded from RAM.", Toast.LENGTH_SHORT).show()
                 finish()
                 return
             }
-        }
-
-        if (chatId > 0L) {
-            (application as LocalWarmEdgeApp).container.settings.setActiveProfileId(chatId)
-            WidgetSelection.setSelectedChatId(this, chatId)
-            WidgetUpdater.updateAsync(this)
         }
 
         setContent {
@@ -167,10 +163,17 @@ class QuickOverlayActivity : ComponentActivity() {
                     viewModel = viewModel,
                     onClose = { finish() },
                     onOpenFullApp = {
-                        startActivity(
-                            Intent(this, MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                        )
+                        openedFullApp = true
+                        val targetId = viewModel.profile.value?.id
+                            ?: chatId.takeIf { it > 0L }
+                        val intent = Intent(this, MainActivity::class.java)
+                            .addFlags(
+                                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                            )
+                        if (targetId != null && targetId > 0L) {
+                            intent.putExtra(MainActivity.EXTRA_CHAT_ID, targetId)
+                        }
+                        startActivity(intent)
                         finish()
                     },
                 )
@@ -182,7 +185,6 @@ class QuickOverlayActivity : ComponentActivity() {
         super.onStart()
         if (isSpecialMode) return
         warmClient.connect()
-        viewModel.onOpened()
     }
 
     override fun onStop() {
@@ -191,6 +193,16 @@ class QuickOverlayActivity : ComponentActivity() {
             warmClient.disconnect()
         }
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (!isSpecialMode && isFinishing) {
+            viewModel.onClosed(
+                isChangingConfigurations = isChangingConfigurations,
+                openedFullApp = openedFullApp,
+            )
+        }
+        super.onDestroy()
     }
 
     companion object {
@@ -216,6 +228,7 @@ private fun QuickOverlayScreen(
     val streaming by viewModel.streaming.collectAsStateWithLifecycle()
     val hasModel by viewModel.hasModel.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val warmOnInput by viewModel.warmOnInput.collectAsStateWithLifecycle()
 
     var input by rememberSaveable { mutableStateOf("") }
     var useDocs by rememberSaveable(profile?.id) {
@@ -231,7 +244,10 @@ private fun QuickOverlayScreen(
         val spoken = result.data
             ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             ?.firstOrNull()
-        if (!spoken.isNullOrBlank()) input = spoken
+        if (!spoken.isNullOrBlank()) {
+            input = spoken
+            viewModel.onChatInput()
+        }
     }
 
     fun send() {
@@ -310,16 +326,7 @@ private fun QuickOverlayScreen(
                             WarmDot(warm.phase, size = 7.dp)
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                when (warm.phase) {
-                                    io.github.host4ideas.localwarmedge.service.WarmPhase.READY ->
-                                        "Warm in RAM · instant tokens"
-                                    io.github.host4ideas.localwarmedge.service.WarmPhase.LOADING ->
-                                        "Warming and prefilling…"
-                                    io.github.host4ideas.localwarmedge.service.WarmPhase.ERROR ->
-                                        "Needs a model"
-                                    io.github.host4ideas.localwarmedge.service.WarmPhase.IDLE ->
-                                        "Cold · pre-warming on send"
-                                },
+                                WarmStatusText.overlayDetail(warm.phase, warmOnInput),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -415,7 +422,10 @@ private fun QuickOverlayScreen(
                             }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SuggestionChip(viewModel.initialUseDocs) { prompt -> input = prompt }
+                                SuggestionChip(viewModel.initialUseDocs) { prompt ->
+                                    input = prompt
+                                    viewModel.onChatInput()
+                                }
                             }
                         }
                     } else {
@@ -424,8 +434,8 @@ private fun QuickOverlayScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp),
                         ) {
-                            items(turns.size) { index ->
-                                QuickTurnView(turns[index])
+                            items(turns, key = { it.id }) { turn ->
+                                QuickTurnView(turn)
                             }
                             val liveStream = streaming
                             if (liveStream != null) {
@@ -482,7 +492,10 @@ private fun QuickOverlayScreen(
                 ) {
                     TextField(
                         value = input,
-                        onValueChange = { input = it },
+                        onValueChange = {
+                            input = it
+                            if (it.isNotBlank()) viewModel.onChatInput()
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focusRequester)
@@ -611,17 +624,11 @@ private fun QuickTurnView(turn: QuickTurn) {
                     Spacer(Modifier.height(6.dp))
                 }
                 if (!turn.thinking.isNullOrBlank()) {
-                    Text(
-                        "Reasoning",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.secondary,
+                    ReasoningBlock(
+                        text = turn.thinking,
+                        stateKey = "turn-${turn.id}",
                     )
-                    Text(
-                        turn.thinking,
-                        style = CodeTextStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
+                    Spacer(Modifier.height(6.dp))
                 }
                 Text(
                     turn.answer,
@@ -675,13 +682,20 @@ private fun QuickStreamingView(
                             color = MaterialTheme.colorScheme.tertiary,
                         )
                     }
+                    if (!streaming.thinking.isNullOrBlank() && streaming.text.isBlank()) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Thinking…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
                 }
                 if (!streaming.thinking.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(
-                        streaming.thinking,
-                        style = CodeTextStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ReasoningBlock(
+                        text = streaming.thinking,
+                        stateKey = "stream-${streaming.requestId}",
                     )
                 }
                 Spacer(Modifier.height(6.dp))

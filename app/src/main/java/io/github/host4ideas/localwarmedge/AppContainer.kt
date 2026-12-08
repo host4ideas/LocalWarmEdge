@@ -35,6 +35,7 @@ import io.github.host4ideas.localwarmedge.data.repository.PreloadedChatRepositor
 import io.github.host4ideas.localwarmedge.rag.DocumentIndexScheduler
 import io.github.host4ideas.localwarmedge.rag.LocalDocIndexer
 import io.github.host4ideas.localwarmedge.service.WarmServiceClient
+import io.github.host4ideas.localwarmedge.widget.preferredStartingChat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,7 +70,9 @@ class AppContainer(context: Context) {
                 preloadedChatRepository.seedDefaultsIfEmpty()
                 val activeId = settings.activeProfileIdValue()
                 if (preloadedChatRepository.get(activeId) == null) {
-                    preloadedChatRepository.first()?.let { settings.setActiveProfileId(it.id) }
+                    preferredStartingChat(preloadedChatRepository.getAll())?.let {
+                        settings.setActiveProfileId(it.id)
+                    }
                 }
                 if (settings.activeModelPathValue() != null &&
                     modelStorage.findModel(settings.activeModelPathValue()) == null

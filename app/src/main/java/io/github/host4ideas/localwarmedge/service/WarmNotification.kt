@@ -59,16 +59,13 @@ object WarmNotification {
         val unload = PendingIntent.getService(
             context,
             1,
-            Intent(context, AiWarmService::class.java).setAction(AiWarmService.ACTION_UNLOAD),
+            Intent(context, AiWarmService::class.java)
+                .setAction(AiWarmService.ACTION_UNLOAD)
+                .putExtra(AiWarmService.EXTRA_MANUAL_UNLOAD, true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val title = when (snapshot.phase) {
-            WarmPhase.READY -> "Warm · ${snapshot.profileTitle ?: "AI session"}"
-            WarmPhase.LOADING -> "Pre-warming ${snapshot.profileTitle ?: "local model"}"
-            WarmPhase.ERROR -> "Warm engine needs attention"
-            WarmPhase.IDLE -> "LocalWarmEdge"
-        }
+        val title = WarmStatusText.notificationTitle(snapshot.phase, snapshot.profileTitle)
         val text = when (snapshot.phase) {
             WarmPhase.READY -> {
                 val model = snapshot.modelName?.takeIf { it.isNotBlank() } ?: "on-device model"

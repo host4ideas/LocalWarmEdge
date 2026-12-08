@@ -177,8 +177,8 @@ class WarmServiceClient(context: Context) {
         binder?.cancel(requestId)
     }
 
-    fun unload() {
-        binder?.unload() ?: AiWarmService.requestUnload(appContext)
+    fun unload(manual: Boolean = false) {
+        binder?.unload(manual) ?: AiWarmService.requestUnload(appContext, manual)
     }
 
     fun clearChat(profileId: Long) {

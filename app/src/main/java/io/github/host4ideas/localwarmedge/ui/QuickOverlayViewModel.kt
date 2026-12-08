@@ -22,24 +22,28 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
+import io.github.host4ideas.localwarmedge.core.WarmTtl
 import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
 import io.github.host4ideas.localwarmedge.service.WarmEvent
 import io.github.host4ideas.localwarmedge.service.WarmPhase
+import io.github.host4ideas.localwarmedge.service.WarmPolicy
 import io.github.host4ideas.localwarmedge.service.WarmSnapshot
 import io.github.host4ideas.localwarmedge.ui.QuickOverlayActivity.Companion.MODE_SEARCH_DOCS
+import io.github.host4ideas.localwarmedge.widget.WidgetSelection
+import io.github.host4ideas.localwarmedge.widget.WidgetUpdater
+import io.github.host4ideas.localwarmedge.widget.preferredStartingChat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 data class QuickTurn(
+    val id: String,
     val prompt: String,
     val answer: String,
     val thinking: String? = null,
@@ -78,24 +82,19 @@ class QuickOverlayViewModel(
     val hasModel: StateFlow<Boolean> = _hasModel.asStateFlow()
 
     val warm: StateFlow<WarmSnapshot> = client.state
+    val warmOnInput: StateFlow<Boolean> = settings.warmOnInput
 
     val profile: StateFlow<PreloadedChat?> = container.preloadedChatRepository.chats
         .map { chats ->
             chats.firstOrNull { it.id == requestedChatId }
                 ?: chats.firstOrNull { it.id == settings.activeProfileIdValue() }
-                ?: chats.firstOrNull()
+                ?: preferredStartingChat(chats)
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val initialUseDocs: Boolean = mode == MODE_SEARCH_DOCS
 
     init {
-        viewModelScope.launch {
-            val targetId = requestedChatId.takeIf { it > 0L }
-            if (targetId != null && container.preloadedChatRepository.get(targetId) != null) {
-                settings.setActiveProfileId(targetId)
-            }
-        }
         viewModelScope.launch { observeEvents() }
         viewModelScope.launch {
             profile.filterNotNull().collect { active ->
@@ -106,18 +105,30 @@ class QuickOverlayViewModel(
         }
     }
 
-    fun onOpened() {
-        viewModelScope.launch {
-            val active = withTimeoutOrNull(5_000) { profile.filterNotNull().first() }
-                ?: return@launch
-            val path = active.modelPath.takeIf { it.isNotBlank() }
-                ?: settings.activeModelPathValue()
-            if (container.modelStorage.findModel(path) == null) {
-                _notice.value = "Import a .litertlm model in the full app to use this shortcut."
-                return@launch
-            }
-            client.prewarm(active.id)
+    fun onChatInput() {
+        val active = profile.value ?: return
+        if (!WarmPolicy.shouldWarmOnInput(
+                enabled = settings.warmOnInputValue(),
+                phase = warm.value.phase,
+                hasModel = _hasModel.value,
+            )
+        ) {
+            return
         }
+        settings.setManualCold(false)
+        client.prewarm(active.id)
+    }
+
+    fun onClosed(isChangingConfigurations: Boolean, openedFullApp: Boolean) {
+        if (openedFullApp) return
+        val shouldUnload = WarmPolicy.shouldUnloadOnClose(
+            enabled = settings.unloadOnChatCloseValue(),
+            phase = warm.value.phase,
+            streaming = _streaming.value != null,
+            alwaysWarm = settings.warmTtlValue() == WarmTtl.ALWAYS,
+            changingConfigurations = isChangingConfigurations,
+        )
+        if (shouldUnload) client.unload(manual = false)
     }
 
     fun send(prompt: String, useDocuments: Boolean) {
@@ -131,6 +142,10 @@ class QuickOverlayViewModel(
             _notice.value = "No model selected. Open the full app to import one."
             return
         }
+        settings.setActiveProfileId(active.id)
+        settings.setManualCold(false)
+        WidgetSelection.setSelectedChatId(app, active.id)
+        WidgetUpdater.updateAsync(app)
         _notice.value = null
         val requestId = client.ask(
             profileId = active.id,
@@ -147,10 +162,13 @@ class QuickOverlayViewModel(
 
     fun warmToggle() {
         when (warm.value.phase) {
-            WarmPhase.READY, WarmPhase.LOADING -> client.unload()
+            WarmPhase.READY, WarmPhase.LOADING -> client.unload(manual = true)
             WarmPhase.IDLE, WarmPhase.ERROR -> {
                 val id = profile.value?.id ?: return
-                if (_hasModel.value) client.prewarm(id) else {
+                if (_hasModel.value) {
+                    settings.setManualCold(false)
+                    client.prewarm(id)
+                } else {
                     _notice.value = "Import a model in the full app first."
                 }
             }
@@ -191,6 +209,7 @@ class QuickOverlayViewModel(
                 is WarmEvent.Completed -> {
                     if (event.requestId == current.requestId) {
                         _turns.value += QuickTurn(
+                            id = current.requestId,
                             prompt = current.prompt,
                             answer = event.text,
                             thinking = event.thinking,
@@ -202,6 +221,7 @@ class QuickOverlayViewModel(
                 is WarmEvent.Cancelled -> {
                     if (event.requestId == current.requestId) {
                         _turns.value += QuickTurn(
+                            id = current.requestId,
                             prompt = current.prompt,
                             answer = event.partialText.ifBlank { "(stopped)" },
                             thinking = current.thinking,
@@ -213,6 +233,7 @@ class QuickOverlayViewModel(
                 is WarmEvent.Failed -> {
                     if (event.requestId == current.requestId) {
                         _turns.value += QuickTurn(
+                            id = current.requestId,
                             prompt = current.prompt,
                             answer = event.message,
                             isError = true,

@@ -4,7 +4,5 @@
     <string name="widget_quick_title">LocalWarmEdge Quick AI</string>
     <string name="widget_quick_description">Warm status, document search and an instant prompt bar.</string>
     <string name="widget_deck_title">Preloaded Chat Deck</string>
-    <string name="widget_deck_description">Preloaded chat shortcuts with Warm and Unload buttons. Tap a chat to open it in the app.</string>
-    <string name="widget_chat_title">Chat with LocalWarmEdge</string>
-    <string name="widget_chat_description">Small chat with preloaded chat selection, a live transcript and a direct reply overlay.</string>
+    <string name="widget_deck_description">Preloaded chat shortcuts with one Warm/Unload toggle. Tap a chat to open it in the app.</string>
 </resources>

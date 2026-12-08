@@ -26,9 +26,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.speech.RecognizerIntent
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
@@ -89,6 +89,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,9 +122,9 @@ import io.github.host4ideas.localwarmedge.ui.MainViewModel
 import io.github.host4ideas.localwarmedge.ui.StreamingUi
 import io.github.host4ideas.localwarmedge.ui.components.GradientHero
 import io.github.host4ideas.localwarmedge.ui.components.InfoChip
+import io.github.host4ideas.localwarmedge.ui.components.ReasoningBlock
 import io.github.host4ideas.localwarmedge.ui.components.WarmDot
 import io.github.host4ideas.localwarmedge.ui.components.warmLabel
-import io.github.host4ideas.localwarmedge.ui.theme.CodeTextStyle
 import io.github.host4ideas.localwarmedge.ui.theme.WarmAmber
 import io.github.host4ideas.localwarmedge.ui.theme.WarmRed
 
@@ -151,6 +152,7 @@ fun ChatScreen(
     val hasModel = effectiveModelPath != null && models.any { it.path == effectiveModelPath }
     val canChat = hasModel || remoteEnabled
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val listState = rememberLazyListState()
     var input by rememberSaveable { mutableStateOf("") }
     var useDocs by remember(activeProfile?.id) {
@@ -158,18 +160,33 @@ fun ChatScreen(
     }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        viewModel.onChatSurfaceOpened()
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.onChatSurfaceClosed(activity?.isChangingConfigurations == true)
+        }
+    }
+
     val speechLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
         val spoken = result.data
             ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
             ?.firstOrNull()
-        if (!spoken.isNullOrBlank()) input = spoken
+        if (!spoken.isNullOrBlank()) {
+            input = spoken
+            viewModel.onChatInput()
+        }
     }
     val imageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri ->
-        if (uri != null) viewModel.attachImage(uri)
+        if (uri != null) {
+            viewModel.attachImage(uri)
+            viewModel.onChatInput()
+        }
     }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -286,7 +303,10 @@ fun ChatScreen(
 
         ChatInputBar(
             input = input,
-            onInputChange = { input = it },
+            onInputChange = {
+                input = it
+                if (it.isNotBlank()) viewModel.onChatInput()
+            },
             streaming = streaming,
             supportsVision = activeProfile?.supportsVision == true,
             useDocs = useDocs || activeProfile?.useDocumentContext == true,
@@ -737,7 +757,10 @@ private fun MessageBubble(message: ChatMessage) {
                 }
             }
             if (message.thinkingContent != null && !isUser) {
-                ThinkingBlock(message.thinkingContent)
+                ReasoningBlock(
+                    text = message.thinkingContent,
+                    stateKey = "message-${message.id}",
+                )
                 Spacer(Modifier.height(8.dp))
             }
             androidx.compose.foundation.text.selection.SelectionContainer {
@@ -794,7 +817,10 @@ private fun StreamingBubble(streaming: StreamingUi) {
             }
             Spacer(Modifier.height(6.dp))
             if (streaming.thinking != null) {
-                ThinkingBlock(streaming.thinking)
+                ReasoningBlock(
+                    text = streaming.thinking,
+                    stateKey = "streaming-${streaming.requestId}",
+                )
                 Spacer(Modifier.height(8.dp))
             }
             if (streaming.text.isBlank()) {
@@ -806,37 +832,6 @@ private fun StreamingBubble(streaming: StreamingUi) {
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ThinkingBlock(text: String) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
-            .padding(10.dp),
-    ) {
-        TextButton(
-            onClick = { expanded = !expanded },
-            modifier = Modifier.height(26.dp),
-        ) {
-            Text(
-                text = if (expanded) "Hide reasoning" else "Show reasoning",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.secondary,
-            )
-        }
-        AnimatedVisibility(visible = expanded) {
-            Text(
-                text = text,
-                style = CodeTextStyle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
         }
     }
 }

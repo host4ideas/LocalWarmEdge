@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.4.2 / versionCode 11** (optimized store and social image release).
+> Current target: **3.5.0 / versionCode 12** (widget consolidation, reasoning UI and warm-control release).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -40,6 +40,9 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 | P12 | Termux coding terminal with Ask/Auto | DONE | P7 | `/code` multi-step agent runs commands in a Termux project through `RUN_COMMAND`; Ask approval and Auto execution verified end-to-end; 66 JVM tests. |
 | P13 | Model download notification permission | DONE | P9 | Android 13+ permission is requested when a download starts; verified system prompt and active foreground notification on `lwe_test`. |
 | P14 | Chat widget redesign | DONE | P8 | Chat widget defaults to Quick Assistant, shows recent messages and selectable preloaded chats; deck widget opens the app with the chosen chat and adds Warm/Unload. |
+| P15 | Widget consolidation and deterministic targets | DONE | P14 | Removed 4x4; 4x2 deck and 4x1 Quick AI Bar; resolver tests; overlay no longer mutates active chat on open. |
+| P16 | Collapsible reasoning UI | DONE | P14 | Shared 48 dp ReasoningBlock in chat + QuickOverlay; reasoning hidden by default. |
+| P17 | Warm lifecycle settings and status vocabulary | DONE | P12, P14 | Warm on entry, unload on close, warm on input; manual Unload marker; one Cold/Warming/Warm/Error vocabulary. |
 
 ## 3.0 delivery scope
 
@@ -739,6 +742,408 @@ Warm and Unload controls.
 - Localized 3.4.2 release notes: en 278, es 277, fr 282, de 280 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
+### 3.5.0 release artifacts
+- Version `3.5.0` / `versionCode 12`; two-widget layout, collapsible reasoning and warm-lifecycle release.
+- Removed the 4x4 `ChatTranscriptWidget`; deck is 4x2 and Quick AI Bar is 4x1.
+- Signed AAB SHA-256: `91F18EFCC191D3759DF9594C8A7EFBDA130ACBCC7B7D72804898B30D6E0192F3`.
+- Release APK SHA-256: `F247FF67B81D00BBF0EFB2C984E697B448943CBC807F95FC959ACF3F8F0EB535`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="12"`, `versionName="3.5.0"`.
+- `testDebugUnitTest`: 82 passed; `connectedDebugAndroidTest`: 6 passed; `lintRelease`: 0 errors / 77 warnings.
+- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v12-signed.aab`.
+- Localized 3.5.0 release notes: en 359, es 361, fr 368, de 381 characters.
+- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+
+## P15 — Widget consolidation and deterministic targets
+
+**Status:** DONE — 2026-12-08
+
+### Problem
+
+The home-screen widget set grew to three sizes without a clear split of responsibilities:
+
+| Widget | Size | Problem |
+| --- | --- | --- |
+| `ChatTranscriptWidget` | 4x4 | It cannot be a real chat because Android widgets cannot host an editable input. Its **Chat** action opens the same selected chat as the deck, so it is redundant surface area. |
+| `PreloadedChatDeckWidget` | 4x3 | It is one row taller than needed. Its **Warm** and **Unload** buttons change emphasis when the model starts warming, so the action row looks different before and after load. |
+| `AiControlWidget` | 4x1 | **Ask** follows the active profile. Opening **Search Docs** makes the docs chat active, so the next **Ask** reopens the docs chat. |
+
+Root causes found in the current code:
+
+1. `QuickOverlayActivity.onCreate` and `QuickOverlayViewModel.init` persist the requested chat with
+   `settings.setActiveProfileId` and `WidgetSelection.setSelectedChatId` **as soon as the overlay
+   opens**. Merely pressing **Search Docs** therefore changes the global active chat.
+2. `AiControlWidget` computes `chatId` from `activeProfile` and **Ask** uses that id. On a fresh
+   install `AppContainer.start()` picks `preloadedChatRepository.first()`, which is **Search My Docs**
+   (`sortOrder = 0`). That is why the docs chat wins even before **Search Docs** is pressed, and again
+   after it.
+3. `PreloadedChatDeckWidget` uses `warmTargetId` from `WidgetSelection`/active/first pinned instead of
+   `WarmSnapshot.profileId`, so **Warm/Unload** can target a different chat than the one actually
+   loaded.
+4. The deck renders a separate **Warm** and **Unload** button and changes which one is emphasized
+   from `snapshot.isWarm || snapshot.isLoading`. The action set should be stable; only the single
+   toggle label should change.
+
+### Decision
+
+Ship two widgets:
+
+| Widget | Target size | Purpose |
+| --- | --- | --- |
+| Preloaded Chat Deck | 4x2 | Primary widget: status header, up to four pinned chat shortcuts, one **Warm/Unload** toggle. |
+| Quick AI Bar | 4x1 | Slim version of the deck: status header plus **Search Docs**, **Ask** and **Warm/Unload**. |
+
+- Remove the 4x4 `ChatTranscriptWidget` completely: class, receiver, provider XML, strings, updater
+  references and documentation.
+- Keep the deck as the visual reference. The 4x1 bar uses the same palette, corner radius, status dot,
+  typography and button height. Drop the redundant `LocalWarmEdge` wordmark on 4x1 and use the space
+  for the chat name and a compact status, both ellipsized.
+- Use one `Warm/Unload` toggle on both widgets. The button label is the action; the status dot and
+  status label carry the phase. Do not swap button sets or emphasis when `LOADING` starts.
+- Reserve a fixed-width status slot (about 52–60 dp) and fixed-weight action buttons so
+  `COLD → WARMING` and `Warm → Unload` do not reflow the widget.
+- If a role has no resolved chat (empty database), open the app with a short guidance message
+  instead of silently falling back to another chat.
+- Fix the first-run active chat in `AppContainer.start()`: when no saved profile exists, prefer
+  **Quick Assistant** (or the resolver's first non-docs chat), then the first pinned chat, then the
+  first chat. A fresh install must not start on **Search My Docs** by accident.
+- When the overlay opens the full app, pass `MainActivity.EXTRA_CHAT_ID` with the overlay's current
+  chat. Do not mutate the global active profile just to preserve continuity.
+- Add a pure `WidgetTargets` resolver in `widget/WidgetTargets.kt`:
+
+```kotlin
+data class WidgetTargets(
+    val ask: PreloadedChat?,
+    val docs: PreloadedChat?,
+    val warm: PreloadedChat?,
+)
+
+fun resolveWidgetTargets(
+    chats: List<PreloadedChat>,
+    pinned: List<PreloadedChat>,
+    activeId: Long,
+    selectedId: Long,
+    warmProfileId: Long?,
+): WidgetTargets
+```
+
+Resolution rules:
+
+| Target | Rule |
+| --- | --- |
+| `warm` | `warmProfileId` when `READY`, `LOADING` or `ERROR` and that chat still exists; otherwise selected chat, then active chat, then first pinned chat, then first chat. |
+| `docs` | First pinned chat with `useDocumentContext`; then any chat with `useDocumentContext`; otherwise `ask` with document search forced on. |
+| `ask` | Pinned chat titled **Quick Assistant**; then any pinned non-docs chat; then the active non-docs chat; then the first non-docs chat. Never the docs chat. |
+
+- Stop `QuickOverlayActivity` and `QuickOverlayViewModel` from persisting the requested chat as the
+  global active profile **on open**. Persist it only when the user sends a message or chooses
+  **Open app**; those are explicit choices. `MainViewModel.selectProfile` remains the only place that
+  changes the active chat from a deck card. The 4x1 **Ask** action still resolves its own target and
+  never depends on the active profile.
+- Pass the resolved chat id explicitly to every `WidgetIntents.quickOverlay(...)` call. Do not rely on
+  `settings.activeProfileIdValue()` inside the widgets.
+
+### Work
+
+1. Delete `ChatTranscriptWidget.kt`, `chat_transcript_widget_info.xml`, its manifest receiver and
+   `widget_chat_title` / `widget_chat_description` strings. Remove it from `WidgetUpdater`.
+2. Add `WidgetTargets.kt` and unit tests covering: docs active + Ask, no docs chat, docs pinned,
+   renamed Quick Assistant falls back to a pinned non-docs chat, warm profile priority, deleted active
+   chat, and four pinned chats. Reuse the same non-docs preference in `AppContainer.start()` when
+   choosing the first-run active profile.
+3. Rework `AiControlWidget` to use `WidgetTargets`: **Search Docs** → docs, **Ask** → ask,
+   **Warm/Unload** → warm. Keep the three buttons in a fixed order and fixed height. The 4x1 budget is
+   8 dp top/bottom padding, 16 dp header, 4 dp gap and 32 dp buttons, so set `minHeight` to about
+   70 dp and verify it on a 1-row launcher grid.
+4. Change `preloaded_chat_deck_widget_info.xml` to `targetCellHeight="2"`, with a 4x2-friendly
+   `minHeight`/`minResizeHeight`/`maxResizeHeight`. A 4x2 cell is roughly 130–140 dp high, so use a
+   fixed 128 dp height budget: 8 dp top/bottom padding, 16 dp header, 4 dp gaps, 2×28 dp cards and a
+   28 dp toggle. Set `minHeight`/`minResizeHeight` to at least 128 dp. Use title-only 9 sp cards in
+   4x2; keep subtitles for 4x3. If the launcher grants less than the budget, fall back to a single
+   4-across card row rather than clipping the action row.
+5. Replace the deck's Warm/Unload pair with one toggle. Keep the header status dot, phase text and
+   action row in fixed positions.
+6. Remove the open-time active-profile/WidgetSelection writes from `QuickOverlayActivity` and
+   `QuickOverlayViewModel`; persist the chat only after a send or when opening the full app, keeping
+   the explicit `EXTRA_CHAT_ID` per overlay.
+7. Update `README.md`, `PRIVACY.md`, store listing copy, the current widget documentation and the
+   cross-cutting test matrix (replace the chat-widget rows with widget-target and warm-lifecycle
+   rows). Do not delete the historical P8/P14 entries in this file; add a “superseded by P15” note.
+   Remove current 4x4 references and regenerate widget screenshots.
+8. Verify the upgrade path from 3.4.2 with a 4x4 widget already on the launcher. Android should drop
+   the removed provider when it processes the package update. Test on the default launcher and one
+   OEM launcher; if a ghost remains, document the one-time remove/re-add step in the release notes
+   rather than registering a third provider again.
+
+### Acceptance
+
+- The widget picker offers exactly two LocalWarmEdge widgets: 4x1 Quick AI Bar and 4x2 Preloaded Chat
+  Deck.
+- On the 4x1 bar, **Search Docs** opens the docs chat when one exists; otherwise it opens the resolved
+  Ask chat with document search forced on. **Ask** always opens Quick Assistant (or the resolved
+  non-docs chat), even immediately after Search Docs. **Warm/Unload** targets the chat reported by
+  `WarmSnapshot.profileId` when one is loaded.
+- The 4x2 deck renders without clipping at 4x2, opens the correct preloaded chat in the app, and its
+  header and action row do not move across `COLD → WARMING → WARM → COLD`. With fewer than four pinned
+  chats, missing slots collapse without moving the toggle.
+- A chat tap in the deck opens the full app with that chat selected; **Open app** from the overlay also
+  opens that same chat via `EXTRA_CHAT_ID`. Merely opening an overlay shortcut does not change the
+  global active chat; sending or opening the full app may persist it.
+- If a target chat is missing, the action opens the app with guidance instead of using an unrelated
+  chat.
+- On a fresh install, the app and the 4x1 **Ask** action start on **Quick Assistant**, not
+  **Search My Docs**.
+- No 4x4 widget remains in the manifest, resources or updater; current user-facing docs describe only
+  the two remaining widgets (historical P8/P14 notes are marked superseded).
+- `testDebugUnitTest`, `lintRelease`, `assembleDebug` and `assembleRelease` pass.
+
+### Verification
+
+- JVM: resolver tests plus the existing suite (67 tests at plan time).
+- Instrumented: `QuickOverlayE2ETest` still opens and closes; add assertions that opening an overlay
+  with a different `EXTRA_CHAT_ID` does not change `settings.activeProfileIdValue()` and that
+  **Open app** forwards `MainActivity.EXTRA_CHAT_ID`.
+- Manual launcher: cold/warming/warm screenshots, Search Docs → Ask sequence, Unload → open app with
+  the new warm-on-enter setting both off and on, resize to 4x2 and 4x3, rotate, verify the 4x2
+  minimum-height budget on a small launcher grid, and upgrade from 3.4.2 with the 4x4 widget placed.
+
+## P16 — Collapsible reasoning in the app and QuickOverlay
+
+**Status:** DONE — 2026-12-08
+
+### Problem
+
+- `QuickOverlayActivity.QuickTurnView` always renders `turn.thinking` and
+  `QuickStreamingView` always renders live thinking. The widget-launched chat has no way to hide it.
+- `ChatScreen.ThinkingBlock` uses `TextButton(modifier = Modifier.height(26.dp))`. The control is
+  visually cramped and below the 48 dp minimum touch target.
+- The 4x4 transcript widget is being removed, so no home-screen transcript should expose reasoning.
+  Any future widget preview must use the final answer only and must not render
+  `ChatMessage.thinkingContent`.
+
+### Decision
+
+- Add one shared `ui/components/ReasoningBlock.kt` composable used by both the full app and the
+  QuickOverlay.
+- Default state is collapsed. The header row is at least 48 dp high, uses a chevron and a clear
+  **Show reasoning** / **Hide reasoning** label, and keeps the existing code text style when open.
+- Completed turns and streaming turns use the same component. Add a stable `requestId` to `QuickTurn`,
+  key the QuickOverlay list items by it, and key expansion state by message id or request id so a
+  streaming block stays open if the user opened it.
+- While streaming with reasoning collapsed, show a subtle “Thinking…” hint so the interface does not
+  look stalled before the first answer token.
+- Keep reasoning out of widget-rendered text. The overlay is the only widget-launched chat surface
+  after P15.
+
+### Work
+
+1. Create `ReasoningBlock(text, initiallyExpanded, stateKey)` with test tags
+   `reasoning_toggle` and `reasoning_text`.
+2. Replace the private `ThinkingBlock` in `ChatScreen.kt` and use the shared component for both saved
+   messages and the live streaming bubble.
+3. Add the component to `QuickTurnView` (final turns) and `QuickStreamingView` (live thinking),
+   defaulting to collapsed. Add `id`/`requestId` to `QuickTurn` and change the `LazyColumn` to
+   `items(turns, key = { it.id })`.
+4. Remove the fixed 26 dp height and use a 48 dp minimum touch target with proper horizontal padding.
+5. Ensure no widget code reads or displays `thinkingContent`; strip it from any transcript projection
+   defensively.
+6. Add a Compose UI test that reasoning is hidden by default, expands on tap and collapses again, that
+   expansion survives a streaming update, and that the toggle is at least 48 dp.
+
+### Acceptance
+
+- Reasoning is hidden by default in the full chat and in the widget-launched overlay.
+- Tapping **Show reasoning** expands it; **Hide reasoning** collapses it; the control is comfortable
+  to hit and does not clip.
+- Streaming reasoning uses the same collapsible treatment.
+- No reasoning text appears in a home-screen widget.
+- Unit tests, lint and the Compose UI test pass.
+
+## P17 — Warm lifecycle settings and one status vocabulary
+
+**Status:** DONE — 2026-12-08
+
+### Problem
+
+- `MainViewModel.onAppOpened()` always prewarms the active chat on first app appearance. After
+  **Unload** in the widget, opening the app immediately warms the model again.
+- `selectProfile`, `saveProfile`, `selectModel` and `setShareChatHistory` also call `client.prewarm`
+  without a user setting.
+- `QuickOverlayViewModel.onOpened()` always prewarms when the overlay opens.
+- Closing a chat or the overlay only disconnects the client; it never unloads.
+- Status language is inconsistent: the widget says `WARM` / `HEATING` / `COLD`, the app says
+  `Warm · in RAM` / `Warming up…` / `Cold · not loaded`, and the notification says `Pre-warming`.
+
+### Settings
+
+Add three persisted settings in `SettingsRepository`, exposed through `MainViewModel` and shown in
+**Settings → Warm behavior**:
+
+| Setting | Key | Default | Behavior |
+| --- | --- | --- | --- |
+| Warm when I enter the app or chat | `warm_on_enter` | ON | Prewarm the active chat when the app enters the foreground or the Chat tab is opened, if no model is already warm/loading and no manual-Unload marker is set. Preserves 3.4.2 behavior for existing users. |
+| Unload when I close the chat | `unload_on_chat_close` | OFF | Unload when the Chat tab is left or the QuickOverlay is dismissed (not when the whole app is merely backgrounded), only if no response is streaming and `WarmTtl.ALWAYS` is not selected. |
+| Warm when I start typing | `warm_on_input` | ON | Prewarm once on the first non-blank change to the chat input (typing, dictation or attaching an image). Auto-focus alone does not warm. No-op if already warm/loading or no model is selected. |
+
+`SettingsScreen` already has a **Warm behavior** section for the TTL/notification card and a separate
+**Startup** section for unlock/boot prewarm. Add a new **When the model warms** card inside the Warm
+behavior section with the three switches; move **Prewarm on screen unlock** and **Prewarm after
+reboot** into it, or retitle Startup to **Background warm-up**. Do not leave two sections with the
+same title. Add test tags `warm_on_enter_switch`, `unload_on_close_switch` and
+`warm_on_input_switch`.
+
+### Behavior rules
+
+- Replace the one-shot `opened` gate with an idempotent `onAppEntered()` called from
+  `MainActivity.onStart`. Resolve the active chat with a short timeout; prewarm only when
+  `warm_on_enter` is on, the phase is `IDLE` or `ERROR`, and no manual-Unload marker is set. This
+  allows returning to the app after a close-unload to warm again when the setting is on, without
+  starting a second load while `LOADING`/`READY`.
+- Add `onChatSurfaceOpened()` from `ChatScreen`'s `LaunchedEffect(Unit)` so returning to the Chat tab
+  after a close-unload also warms when `warm_on_enter` is on. The same phase and manual-cold guards
+  apply, and the service’s same-session check keeps it idempotent.
+- **Manual Unload must stick:** an explicit **Unload** from a widget, the notification, the app warm
+  pill or the overlay warm control sets a transient `manualCold` marker (in-memory, cleared on process
+  start). `onAppEntered` skips auto-warm while it is set. Typing, sending, pressing **Warm**, or
+  selecting a different chat/model clears it. This keeps Unload meaningful even though `warm_on_enter`
+  defaults to ON; without this, the original complaint remains for every default install.
+- Gate auto-prewarm in `selectProfile`, `saveProfile`, `selectModel` and `setShareChatHistory` behind
+  `warm_on_enter`, and clear the manual marker on those explicit actions. Explicit **Warm** taps and
+  `send()` always warm.
+- Remove the unconditional `client.prewarm` from `QuickOverlayViewModel.onOpened()`. The overlay
+  warms on the first non-blank input when `warm_on_input` is on, or on send.
+- **Unload on chat close:** call a shared `onChatSurfaceClosed()` from `ChatScreen`'s `DisposableEffect`
+  and from `QuickOverlayActivity.onDestroy` when `isFinishing` (not `onStop`, which also fires for the
+  voice recognizer, permission dialogs and other transient stops). Skip configuration changes, the
+  “open full app” transition and `PREWARM`/`UNLOAD` modes. Unload only when the phase is `READY`, no
+  request is streaming, and the TTL is not **Always warm**.
+- `onChatInput` prewarms only on the first non-blank change and only when the phase is `IDLE`. Do not
+  automatically retry an `ERROR` state on every keystroke; require explicit **Warm** or send.
+- Make widget updates deterministic: `AiWarmService.publishState` already calls `WidgetUpdater`;
+  add tests that phase changes update both widgets and that the action label is derived from phase,
+  not from stale local state.
+
+### Status vocabulary
+
+Use one shared `WarmStatusText` mapping for the app pill, widgets, notification and overlay:
+
+| Phase | Full label | Compact label | Notification title |
+| --- | --- | --- | --- |
+| `IDLE` | Cold | `COLD` | LocalWarmEdge |
+| `LOADING` | Warming… | `WARMING` | Warming <chat> |
+| `READY` | Warm | `WARM` | Warm · <chat> |
+| `ERROR` | Needs attention | `ERROR` | Warm engine needs attention |
+
+Remove `HEATING`, `Warming up…` and `Warm · in RAM` as status labels. Keep explanatory detail text
+(for example “weights in RAM” or the TTL) separate from the phase label.
+
+### Work
+
+1. Add settings keys, flows, setters and value accessors to `SettingsRepository`; expose collectable
+   flows and setters in `MainViewModel`.
+2. Add the three switches with descriptions and test tags to `SettingsScreen`.
+3. Implement `onAppEntered`, `onChatSurfaceOpened`, `onChatInput`, `onChatSurfaceClosed` and the
+   gating rules in `MainViewModel`; wire `MainActivity.onStart`, the ChatScreen `LaunchedEffect`/input/
+   dispose callbacks and `QuickOverlayActivity.onDestroy`.
+4. Wire the QuickOverlay input field to `onChatInput`; remove its open-time prewarm and forward the
+   current chat id to `MainActivity` when opening the full app. In the full app, route the text-field
+   change, voice-dictation result and image attach through `onChatInput`.
+5. Update the cold helper copy: “warms when you type” when `warm_on_input` is on, otherwise “warms on
+   send”. This replaces the current “pre-warming on send” line.
+6. Add the transient `manualCold` marker in `AppContainer` (shared by widget/overlay/activity, not
+   persisted across process death). Extend `WarmServiceClient.unload`, `WarmBinder.unload` and
+   `ACTION_UNLOAD` with a `manual` flag so widget/notification/app-pill/overlay **Unload** sets it
+   while TTL/close unload does not. Clear it on any explicit prewarm, send, chat/model selection and
+   process start. Add it to the pure policy decisions.
+7. Add `WarmStatusText` in the service layer and replace `warmLabel`, `shortLabel`, notification
+   titles, the QuickOverlay status line and any “Heating” strings.
+8. Add tests for the settings policy and status mapping:
+   `WarmPolicyTest` (pure decisions, including manual cold and close-unload guards) and
+   `WarmStatusTextTest` (all phases, full and compact).
+9. Document the settings in `README.md`, `PRIVACY.md` (no new data collection; local preference only)
+   and the settings section of the Play Store checklist. Note that close-unload is skipped when
+   **Always warm** is selected.
+
+### Edge cases
+
+- **Widget Unload → open app:** explicit widget/notification Unload sets `manualCold`, so the app stays
+  Cold on entry even with **Warm when I enter the app or chat** on. Typing, sending, pressing
+  **Warm**, or choosing another chat clears it. Turning warm-on-enter off keeps every entry cold.
+- **Close while streaming:** do not unload; the service keeps the request alive and the TTL handles
+  the idle unload.
+- **Always warm:** explicit close does not unload; the TTL setting wins. Show this in the setting’s
+  helper text.
+- **Screen rotation:** `onDestroy`/dispose must not unload during a configuration change.
+- **Overlay → full app:** set an `openedFullApp` flag before `finish()`; do not unload while
+  transitioning, and pass the chat id to the full app.
+- **No model:** warm-on-input shows the existing “Import/select a model first” notice, not a crash.
+- **Process death:** settings persist; `WarmStatusStore.resetForNewProcess` still reports `COLD` and
+  clears the in-memory manual marker.
+- **Multiple activities:** only the last chat surface close may unload; guard with the streaming and
+  phase checks.
+
+### Acceptance
+
+- Pressing **Unload** in the widget (or the notification) and then opening the app or returning to
+  the Chat tab leaves the status **Cold** even with **Warm when I enter the app or chat** on, until
+  the user types (if warm-on-input is on), presses **Warm**, sends, or chooses another chat.
+- With **Warm when I enter the app or chat** on and no manual Unload, reopening the app or returning
+  to the Chat tab warms once and shows `Warming… → Warm`; no duplicate loads.
+- With **Unload when I close the chat** on, leaving the Chat tab or dismissing the overlay unloads an
+  idle model; returning to the Chat tab warms again when warm-on-enter is on and no manual Unload was
+  pressed. A streaming response is never cut off.
+- With **Warm when I start typing** on, the first keystroke in the app or overlay starts warming once;
+  an error state waits for an explicit retry.
+- **Open app** from the QuickOverlay opens the same chat that was in the overlay.
+- The app, both widgets, notification and overlay all use the same `Cold/Warming/Warm/Error` words.
+- Settings survive process death and are covered by unit tests.
+- `testDebugUnitTest`, `lintRelease`, `assembleDebug` and `assembleRelease` pass.
+
+### Regression map
+
+| Reported symptom | Planned check |
+| --- | --- |
+| 4x4 chat widget opens the same chat as the smaller widgets | 4x4 provider removed; widget picker contains exactly two widgets; upgrade test from 3.4.2. |
+| 4x3 deck buttons change when a model loads | 4x2 deck with one toggle; screenshot comparison across `COLD/WARMING/WARM`; fixed status slot. |
+| 4x1 **Ask** opens the docs chat | Resolver test with active docs; manual Search Docs → Ask sequence; fresh-install default is Quick Assistant. |
+| Reasoning appears in the widget chat with no hide button | QuickOverlay `ReasoningBlock` default collapsed; UI test for show/hide. |
+| App **Hide reasoning** button is cramped | 48 dp minimum touch target assertion in the Compose test. |
+| Widget **Unload** is undone by opening the app | `manualCold` policy test and manual Unload → open app sequence with warm-on-enter on. |
+| Status says warm/heating/warming/cold inconsistently | `WarmStatusTextTest` plus a source grep gate for `HEATING` and `Warming up…` labels. |
+
+### Plan review decisions (2026-12-08)
+
+- Overlay shortcuts stop mutating the global active profile; **Open app** forwards `EXTRA_CHAT_ID` so
+  continuity is preserved without the Search Docs → Ask side effect.
+- An explicit widget/notification **Unload** sets a transient manual-cold marker, so Unload is not
+  immediately undone by the default warm-on-enter behavior.
+- The 4x2 deck has a fixed height budget and a 4-across fallback; the action row must never be
+  clipped or reflow when the status label changes.
+- Close-unload uses `onDestroy`/`isFinishing`, not `onStop`, because transient stops include voice and
+  permission dialogs.
+- Historical P8/P14 widget entries stay in this file as shipped history and are marked superseded;
+  current docs describe only the two remaining widgets.
+
+## 3.5.0 release plan
+
+Completed 2026-12-08.
+
+Recommended order: land the shared `WarmStatusText`, settings keys and manual-cold plumbing first (P17
+foundation), then P15 widgets and P16 reasoning, then wire the lifecycle callbacks and settings UI,
+and finally release.
+
+After P15–P17:
+
+1. Bump `versionName = "3.5.0"`, `versionCode = 12` in `app/build.gradle.kts`.
+2. Update `README.md`, `PRIVACY.md`, `docs/PLAY_STORE.md`, `store-assets/README.md` and widget
+   screenshots for the two-widget set.
+3. Add localized 3.5.0 release notes (`en-US`, `de-DE`, `es-ES`, `fr-FR`) under 500 characters,
+   covering the removed 4x4 transcript widget, the 4x2 deck and 4x1 bar, collapsible reasoning, and
+   the three warm-behavior settings.
+4. Run `testDebugUnitTest lintRelease bundleRelease assembleRelease`; verify `jarsigner`,
+   `bundletool` and `apksigner`; copy the AAB to `AndroidKeys/localwarmedge-v12-signed.aab`.
+5. Commit, tag `v3.5.0`, push `main` and the tag, publish a GitHub release with the APK and APK-only
+   `SHA256SUMS.txt`, and verify CI.
+
 ## Cross-cutting test matrix
 
 | Area | JVM | Instrumented | Manual |
@@ -753,8 +1158,9 @@ Warm and Unload controls.
 | Remote AI | SSE/URL/auth | Mock server | One real endpoint |
 | Coding terminal | Safety/path/protocol parsing | Compose mode switch | Termux RUN_COMMAND, Ask/Auto E2E |
 | Download notifications | Permission gate | - | Android 15 permission dialog + active notification |
-| Chat widget | Selection fallback | - | Quick Assistant default, 2x2 selector, direct Chat |
-| Preloaded deck | - | - | 4x3 layout, app open with selected chat, Warm/Unload |
+| Widget targets | Docs/Ask/Warm resolver rules | - | Manual Search Docs → Ask sequence |
+| Warm lifecycle | Policy guards, manual cold, status labels | Settings switches persist | App/chat entry, Unload → open app, close-unload |
+| Reasoning UI | - | Show/Hide + 48 dp toggle | Chat and QuickOverlay screenshots |
 
 ## 3.2 verification evidence
 
@@ -815,6 +1221,20 @@ dialog and cross-model handoff path are implemented and tested.
 | Deck chat action | Tapping Quick Assistant opened `MainActivity` with the Quick Assistant profile selected |
 | Release | `3.4.0` / `versionCode 9`; signed AAB with `debugSymbolLevel = FULL`; `jarsigner` and `bundletool` verified |
 
+## 3.5 verification evidence
+
+| Check | Result |
+| --- | --- |
+| `testDebugUnitTest` | 82 tests, 0 failed (adds widget targets, warm policy and status vocabulary) |
+| `connectedDebugAndroidTest` | 6 tests, 0 failed on `lwe_test` |
+| `lintRelease` | 0 errors / 77 warnings |
+| App launch | Release APK 3.5.0 / versionCode 12 installed; first-run opened Quick Assistant, not Search My Docs |
+| Settings UI | Warm on entry / unload on close / warm on input switches rendered with the intended defaults |
+| Widget providers | `dumpsys appwidget` lists exactly two LocalWarmEdge providers: Quick AI and Preloaded Chat Deck; 4x4 provider absent |
+| Widget picker | Launcher shows both widget previews; the retired 4x4 widget is not listed |
+| Reasoning | Shared ReasoningBlock replaces the old 26 dp button; overlay and chat use it |
+| Release | Signed AAB and APK verified with `jarsigner`, `apksigner` and `bundletool` |
+
 ## Risks and mitigations
 
 1. **RAM for parallel models.** Default concurrency 2; per-model RAM estimates; sequential fallback;
@@ -862,3 +1282,7 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-07 | 3.4 release | `3.4.0` / `versionCode 9` signed AAB built and verified; copied to `AndroidKeys/localwarmedge-v9-signed.aab` |
 | 2026-12-07 | 3.4.1 license release | Relicensed under AGPL-3.0-only; added CCORE Web Coder 4B to the catalog; `3.4.1` / `versionCode 10` APK/AAB published on GitHub |
 | 2026-12-07 | 3.4.2 image optimization | Merged ImgBot PR #1 (`3751fea`): nine store/social assets optimized, current model screenshot kept; no functional changes; `3.4.2` / `versionCode 11` APK published on GitHub |
+| 2026-12-08 | 3.5 widgets | Removed the 4x4 chat widget; 4x2 deck and 4x1 Quick AI Bar share Docs/Ask/Warm targets; Ask no longer follows the docs chat; first run opens Quick Assistant |
+| 2026-12-08 | 3.5 reasoning | Added shared 48 dp ReasoningBlock; collapsed by default in chat and QuickOverlay |
+| 2026-12-08 | 3.5 warm settings | Added warm-on-entry, unload-on-close and warm-on-input settings; manual Unload marker; unified Cold/Warming/Warm/Error labels; 82 JVM tests |
+| 2026-12-08 | 3.5 release | `3.5.0` / `versionCode 12` signed APK/AAB built and verified; 6 connected tests pass; APK + APK-only checksums published |

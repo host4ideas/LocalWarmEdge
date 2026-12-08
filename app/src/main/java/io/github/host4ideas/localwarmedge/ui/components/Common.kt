@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.host4ideas.localwarmedge.service.WarmPhase
 import io.github.host4ideas.localwarmedge.service.WarmSnapshot
+import io.github.host4ideas.localwarmedge.service.WarmStatusText
 import io.github.host4ideas.localwarmedge.ui.theme.Gold
 import io.github.host4ideas.localwarmedge.ui.theme.WarmAmber
 import io.github.host4ideas.localwarmedge.ui.theme.WarmGray
@@ -73,12 +74,7 @@ fun warmColor(phase: WarmPhase): Color = when (phase) {
     WarmPhase.IDLE -> WarmGray
 }
 
-fun warmLabel(snapshot: WarmSnapshot): String = when (snapshot.phase) {
-    WarmPhase.READY -> "Warm · in RAM"
-    WarmPhase.LOADING -> "Warming up…"
-    WarmPhase.ERROR -> "Needs attention"
-    WarmPhase.IDLE -> "Cold · not loaded"
-}
+fun warmLabel(snapshot: WarmSnapshot): String = WarmStatusText.label(snapshot.phase)
 
 @Composable
 fun WarmDot(
@@ -134,12 +130,7 @@ fun WarmStatusPill(
         Spacer(Modifier.width(6.dp))
         Text(
             text = if (compact) {
-                when (snapshot.phase) {
-                    WarmPhase.READY -> "Warm"
-                    WarmPhase.LOADING -> "Warming"
-                    WarmPhase.ERROR -> "Error"
-                    WarmPhase.IDLE -> "Cold"
-                }
+                WarmStatusText.label(snapshot.phase, compact = true)
             } else {
                 warmLabel(snapshot)
             },

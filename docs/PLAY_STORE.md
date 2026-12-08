@@ -122,8 +122,11 @@ Then test the **release** build, not only debug:
 - [ ] Index a SAF folder and confirm the bundled SQLite FTS5 path returns cited snippets
 - [ ] CPU profile works; GPU profile works on a supported device
 - [ ] Pre-warm, TTL unload, notification **Unload RAM**
-- [ ] 4×1 widget: status, Search Docs, Ask, Warm/Unload
-- [ ] 4×2 widget: all pinned chats launch the overlay
+- [ ] 4×1 widget: status, Search Docs, Ask, Warm/Unload; Ask opens Quick Assistant after Search Docs
+- [ ] 4×2 deck: pinned chats open the app; one stable Warm/Unload toggle
+- [ ] Former 4×4 chat widget is gone from the picker and existing placements
+- [ ] Warm settings: warm on entry, unload on chat close, warm on input
+- [ ] Reasoning is collapsed by default in chat and QuickOverlay and expands to 48 dp
 - [ ] Local folder indexing + RAG answer with a source name
 - [ ] Optional Hugging Face download (public file and gated file with token)
 - [ ] Rotation, process death, and return from home screen
@@ -184,9 +187,9 @@ Keep the "models are not bundled" requirement in every language.
 
 #### Release notes
 
-Use the localized 3.4.2 "What's new" copy in
-[`../store-assets/release-notes-3.4.2.md`](../store-assets/release-notes-3.4.2.md). Each block is
-under Play's 500-character limit (277-282 characters); paste the matching language when creating the
+Use the localized 3.5.0 "What's new" copy in
+[`../store-assets/release-notes-3.5.0.md`](../store-assets/release-notes-3.5.0.md). Each block is
+under Play's 500-character limit (359-381 characters); paste the matching language when creating the
 release.
 
 ---

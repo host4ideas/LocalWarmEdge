@@ -43,9 +43,9 @@ you configure have their own privacy policies.
 
 ## Widgets
 
-The chat widget shows the latest messages of the selected preloaded chat on your home screen. Your
-launcher and any device user who can see the screen may be able to read them. Use the chat widget
-only on a home screen you are comfortable exposing the transcript on.
+The home-screen widgets show warm status, pinned chat names and action shortcuts. They do not show a
+chat transcript. Tapping a chat opens the app; tapping Ask or Search Docs opens the translucent
+QuickOverlayActivity, where prompts and replies stay on the device.
 
 ## Automatic local orchestration
 

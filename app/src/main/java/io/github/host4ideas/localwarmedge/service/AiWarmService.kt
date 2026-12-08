@@ -142,7 +142,11 @@ class AiWarmService : Service() {
                 }
             }
 
-            ACTION_UNLOAD -> serviceScope.launch { unloadInternal(stopWhenIdle = true) }
+            ACTION_UNLOAD -> {
+                val manual = intent.getBooleanExtra(EXTRA_MANUAL_UNLOAD, false)
+                if (manual) app.container.settings.setManualCold(true)
+                serviceScope.launch { unloadInternal(stopWhenIdle = true) }
+            }
 
             ACTION_CANCEL -> {
                 val requestId = intent.getStringExtra(EXTRA_REQUEST_ID)
@@ -227,6 +231,7 @@ class AiWarmService : Service() {
         val resolvedId = profileId
             ?: app.container.settings.activeProfileIdValue().takeIf { it > 0L }
             ?: app.container.preloadedChatRepository.first()?.id
+        app.container.settings.setManualCold(false)
         if (resolvedId == null) {
             failEarly(requestId, "Create a chat profile first.")
             return null
@@ -899,7 +904,8 @@ class AiWarmService : Service() {
 
         fun cancel(requestId: String) = cancelRequest(requestId)
 
-        fun unload() {
+        fun unload(manual: Boolean = false) {
+            if (manual) app.container.settings.setManualCold(true)
             serviceScope.launch { unloadInternal(stopWhenIdle = true) }
         }
 
@@ -945,6 +951,7 @@ class AiWarmService : Service() {
         const val ACTION_CANCEL = "io.github.host4ideas.localwarmedge.action.CANCEL"
         const val EXTRA_PROFILE_ID = "profile_id"
         const val EXTRA_REQUEST_ID = "request_id"
+        const val EXTRA_MANUAL_UNLOAD = "manual_unload"
 
         /**
          * Best-effort background warm-up used by the optional unlock/boot toggles. Android 12+
@@ -963,10 +970,12 @@ class AiWarmService : Service() {
             }
         }
 
-        fun requestUnload(context: Context) {
+        fun requestUnload(context: Context, manual: Boolean = false) {
             runCatching {
                 context.startService(
-                    Intent(context, AiWarmService::class.java).setAction(ACTION_UNLOAD),
+                    Intent(context, AiWarmService::class.java)
+                        .setAction(ACTION_UNLOAD)
+                        .putExtra(EXTRA_MANUAL_UNLOAD, manual),
                 )
             }.onFailure {
                 Log.i(TAG, "Could not deliver unload action.", it)

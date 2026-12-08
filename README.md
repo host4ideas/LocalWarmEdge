@@ -52,7 +52,7 @@ Cold starts are for coffee.
 | **Preloaded chat profiles** | Room-backed templates with title, system prompt, model path, GPU/CPU backend, thinking-token budget, optional SAF folder, vision toggle and pin state. |
 | **Optional shared chat memory** | `Settings -> Chat memory` can prefill a bounded transcript of recent messages from the user's other chats into every warm conversation. The transcript stays on-device, is capped in size, and is never added to the visible chat. |
 | **KV-cache prefill** | `ConversationConfig(prefillPrefaceOnInit = true)` so the preface/system prompt is evaluated during pre-warm, not on first prompt. |
-| **Three Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload), 4×3 Preloaded Chat Deck (pinned chat shortcuts plus Warm/Unload; a chat tap opens it in the app) and a resizable chat widget with preloaded-chat selection, recent messages, direct Chat and Open app actions. |
+| **Two Glance widgets** | 4×1 Quick AI Bar (live warm/cold dot, Search Docs, Ask, Warm/Unload) and 4×2 Preloaded Chat Deck (up to four pinned chat shortcuts plus one Warm/Unload toggle; a chat tap opens it in the app). |
 | **Quick overlay** | Bottom-sheet Compose UI with auto-focus, speech recognition, streaming tokens, reasoning channel, source count, stop and “open full app”. |
 | **Subagents** | `Tools → Allow manual subagents`; `/parallel task one || task two` runs two independent one-shot local models. **Automatic subagents** lets the model choose this path without a slash command. Concurrency is 2 on 6 GB+ devices and 1 on low-RAM devices. |
 | **Model handoff** | `/handoff prompt` runs the selected secondary model. **Automatic model handoff** lets the model choose it for device actions or specialized work. Built-in catalog entry `MobileActions-270M` (gated) can propose JSON device actions; only an allow-list is executable and every action requires confirmation. |
@@ -64,11 +64,11 @@ Cold starts are for coffee.
 | **LAN preview server** | Serve the sample site or a SAF folder read-only on the local network (default port 8080) while the Tools screen is open; stop closes the socket. |
 | **Local RAG** | SAF folder scanner → PDF/text extraction → paragraph-aware chunker → Room + **bundled SQLite FTS5** external-content index → top-K snippets injected into the warm conversation. |
 | **Background indexing** | `DocumentIndexWorker` (WorkManager) with foreground progress, periodic refresh, stale-document cleanup and folder-prefix filtering. |
-| **Keep-alive controls** | Silent low-priority FGS notification with **Unload RAM**; TTL auto-unload; “while charging” and “always warm” modes; optional boot/unlock pre-warm. |
+| **Keep-alive controls** | Silent low-priority FGS notification with **Unload RAM**; TTL auto-unload; “while charging” and “always warm” modes; optional boot/unlock pre-warm; warm on app/chat entry, unload on chat close and warm on input. |
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
 | **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
 | **Zero telemetry** | No analytics, crash reporting, ads or account. Network features (downloads, skills, MCP, remote AI, LAN preview) are off by default and user-started. |
-| **Tests** | 67 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping and RAM limits; instrumented Compose/FTS5 E2E tests. |
+| **Tests** | 82 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping, RAM limits, widget target routing, warm policy and status text; instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -76,7 +76,7 @@ Cold starts are for coffee.
 
 ```mermaid
 flowchart LR
-  W["Glance widgets<br/>4×1 Quick AI · 4×3 Chat Deck · Chat selector"]
+  W["Glance widgets<br/>4×1 Quick AI · 4×2 Chat Deck"]
   O["QuickOverlayActivity<br/>translucent bottom sheet"]
   M["MainActivity<br/>Compose Material 3"]
   C["WarmServiceClient<br/>binder + SharedFlow"]
@@ -156,7 +156,7 @@ LocalWarmEdge/
 │   ├── rag/                           # chunker, PDF extractor, indexer, worker, retriever
 │   ├── service/AiWarmService.kt       # warm daemon, TTL, notification, binder
 │   ├── service/WarmServiceClient.kt
-│   ├── widget/                        # Glance 4×1 + 4×3 widgets, intents, updater
+│   ├── widget/                        # Glance 4×1 + 4×2 widgets, targets, intents, updater
 │   └── ui/                            # Compose screens, quick overlay, ViewModels, theme
 ├── app/src/test/                      # JVM unit tests
 ├── app/src/androidTest/               # Compose E2E + FTS5 E2E
@@ -268,10 +268,9 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 4. Tap the warm pill in the top bar or the **Warm** button on the 4×1 widget.
 5. Long-press the home screen → Widgets → LocalWarmEdge, then add:
    - **Quick AI Bar (4×1)** — status dot, Search Docs, Ask, Warm/Unload.
-   - **Preloaded Chat Deck (4×3)** — up to four pinned chat shortcuts plus **Warm** and **Unload**;
-     tapping a chat opens the app with that profile selected.
-   - **Chat with LocalWarmEdge** — choose a preloaded chat (Quick Assistant by default), see its
-     recent messages, and use **Chat** to open the warm keyboard overlay without the full app.
+   - **Preloaded Chat Deck (4×2)** — up to four pinned chat shortcuts plus one **Warm/Unload**
+     toggle; tapping a chat opens the app with that profile selected.
+   - The former 4×4 chat transcript widget was removed in 3.5.0; the deck and Quick AI Bar replace it.
 6. Optional: open **Tools** to enable manual or automatic subagents/handoffs, configure the coding
    terminal, pick a secondary model, install skills, connect an MCP server, add a remote AI endpoint
    or start the LAN preview server.
@@ -353,8 +352,9 @@ returns stdout, stderr and the exit code through its `RUN_COMMAND` result files.
 - The coding terminal runs commands only in a project folder the user selects. Termux is a separate
   app; its own permissions and privacy policy apply. Auto mode is opt-in and can be switched to Ask
   or Off at any time.
-- The chat widget shows the selected preloaded chat's last messages on the home screen. The launcher
-  can read them; use it only on a home screen where that is acceptable.
+- Home-screen widgets show only warm status, chat names and pinned shortcuts; they no longer show a
+  chat transcript. Opening a widget shortcut uses the translucent overlay, whose chats stay on the
+  device.
 - See [PRIVACY.md](PRIVACY.md) for the store-ready privacy policy.
 
 ### Security guidelines for contributors
@@ -450,11 +450,9 @@ rollout. Key facts:
 
 ## Roadmap
 
-The 3.3 feature set - the Termux coding agent with Ask/Auto modes, the bundled Device actions
-skill, automatic model-directed subagents/handoffs, manual orchestration, skills/MCP, LAN web
-server, remote AI endpoints and the chat widget - is implemented and tracked with acceptance
-criteria, scope decisions and verification evidence in
-[`docs/PLAN-3.0.md`](docs/PLAN-3.0.md). Deferred items are listed there for 3.4.
+The 3.5 feature set - the two-widget layout, collapsible reasoning and warm-lifecycle settings - is
+implemented and tracked with acceptance criteria, scope decisions and verification evidence in
+[`docs/PLAN-3.0.md`](docs/PLAN-3.0.md). Deferred items are listed there for later releases.
 
 ---
 

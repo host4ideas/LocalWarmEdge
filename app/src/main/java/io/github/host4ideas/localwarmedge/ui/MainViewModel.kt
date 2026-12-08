@@ -55,11 +55,12 @@ import io.github.host4ideas.localwarmedge.rag.DocumentIndexScheduler
 import io.github.host4ideas.localwarmedge.rag.DocumentIndexWorker
 import io.github.host4ideas.localwarmedge.service.WarmEvent
 import io.github.host4ideas.localwarmedge.service.WarmPhase
+import io.github.host4ideas.localwarmedge.service.WarmPolicy
 import io.github.host4ideas.localwarmedge.service.WarmSnapshot
 import io.github.host4ideas.localwarmedge.widget.WidgetSelection
 import io.github.host4ideas.localwarmedge.widget.WidgetUpdater
+import io.github.host4ideas.localwarmedge.widget.preferredStartingChat
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,6 +82,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class StreamingUi(
     val requestId: String,
@@ -118,14 +120,13 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     private val client = container.warmClient
     private val settings = container.settings
     private val imageStore = ChatImageStore(app)
-    private val opened = AtomicBoolean(false)
 
     val profiles: StateFlow<List<PreloadedChat>> = container.preloadedChatRepository.chats
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val activeProfile: StateFlow<PreloadedChat?> =
         combine(profiles, settings.activeProfileId) { list, id ->
-            list.firstOrNull { it.id == id } ?: list.firstOrNull()
+            list.firstOrNull { it.id == id } ?: preferredStartingChat(list)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -141,6 +142,9 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     val warmTtl: StateFlow<WarmTtl> = settings.warmTtl
     val prewarmOnUnlock: StateFlow<Boolean> = settings.prewarmOnUnlock
     val prewarmOnBoot: StateFlow<Boolean> = settings.prewarmOnBoot
+    val warmOnEnter: StateFlow<Boolean> = settings.warmOnEnter
+    val unloadOnChatClose: StateFlow<Boolean> = settings.unloadOnChatClose
+    val warmOnInput: StateFlow<Boolean> = settings.warmOnInput
     val shareChatHistory: StateFlow<Boolean> = settings.shareChatHistory
     val allowSubagents: StateFlow<Boolean> = settings.allowSubagents
     val allowHandoff: StateFlow<Boolean> = settings.allowHandoff
@@ -277,12 +281,51 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         }
     }
 
-    /** Called once when MainActivity first appears. Opens the app directly into a warm session. */
-    fun onAppOpened() {
-        if (!opened.compareAndSet(false, true)) return
+    /** Called when the app enters the foreground. Warms only when the user asked for it. */
+    fun onAppEntered() {
         refreshModels()
+        autoWarmIfAllowed()
+    }
+
+    /** Called when the Chat tab becomes visible again. */
+    fun onChatSurfaceOpened() {
+        autoWarmIfAllowed()
+    }
+
+    /** First non-blank input in the chat surface. */
+    fun onChatInput() {
+        if (!settings.warmOnInputValue()) return
+        val profile = activeProfile.value ?: return
+        val path = profile.modelPath.takeIf { it.isNotBlank() }
+            ?: settings.activeModelPathValue()
+        val hasModel = container.modelStorage.findModel(path) != null
+        if (!WarmPolicy.shouldWarmOnInput(true, warm.value.phase, hasModel)) return
+        settings.setManualCold(false)
+        client.prewarm(profile.id)
+    }
+
+    /** Called when the Chat tab leaves composition or the QuickOverlay is dismissed. */
+    fun onChatSurfaceClosed(isChangingConfigurations: Boolean = false) {
+        val shouldUnload = WarmPolicy.shouldUnloadOnClose(
+            enabled = settings.unloadOnChatCloseValue(),
+            phase = warm.value.phase,
+            streaming = _streaming.value != null,
+            alwaysWarm = settings.warmTtlValue() == WarmTtl.ALWAYS,
+            changingConfigurations = isChangingConfigurations,
+        )
+        if (shouldUnload) client.unload(manual = false)
+    }
+
+    private fun autoWarmIfAllowed() {
+        val allowed = WarmPolicy.shouldWarmOnEnter(
+            enabled = settings.warmOnEnterValue(),
+            phase = warm.value.phase,
+            manualCold = settings.manualColdValue(),
+        )
+        if (!allowed) return
         viewModelScope.launch {
-            val profile = activeProfile.filterNotNull().first()
+            val profile = withTimeoutOrNull(5_000) { activeProfile.filterNotNull().first() }
+                ?: return@launch
             var path = profile.modelPath.takeIf { it.isNotBlank() }
                 ?: settings.activeModelPathValue()
             if (path == null) {
@@ -304,8 +347,10 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             return
         }
         settings.setActiveProfileId(profileId)
+        settings.setManualCold(false)
         WidgetSelection.setSelectedChatId(app, profileId)
         WidgetUpdater.updateAsync(app)
+        if (!settings.warmOnEnterValue()) return
         viewModelScope.launch {
             val profile = container.preloadedChatRepository.get(profileId) ?: return@launch
             val path = profile.modelPath.takeIf { it.isNotBlank() }
@@ -1108,9 +1153,8 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     }
 
     fun warmToggle() {
-        if (!opened.get()) opened.set(true)
         when (warm.value.phase) {
-            WarmPhase.READY, WarmPhase.LOADING -> client.unload()
+            WarmPhase.READY, WarmPhase.LOADING -> client.unload(manual = true)
             WarmPhase.IDLE, WarmPhase.ERROR -> {
                 val profile = activeProfile.value ?: return
                 val path = profile.modelPath.takeIf { it.isNotBlank() }
@@ -1119,6 +1163,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                     _uiMessages.tryEmit("Import and select a .litertlm model first.")
                     return
                 }
+                settings.setManualCold(false)
                 client.prewarm(profile.id)
             }
         }
@@ -1149,11 +1194,12 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                 profile.copy(updatedAt = System.currentTimeMillis()),
             )
             if (settings.activeProfileIdValue() <= 0L) settings.setActiveProfileId(id)
+            settings.setManualCold(false)
             WidgetUpdater.updateAll(app)
             if (profile.boundFolderUri != null) {
                 DocumentIndexScheduler.indexNow(app, profile.boundFolderUri)
             }
-            if (activeProfile.value?.id == id) {
+            if (settings.warmOnEnterValue() && activeProfile.value?.id == id) {
                 val path = profile.modelPath.takeIf { it.isNotBlank() }
                     ?: settings.activeModelPathValue()
                 if (container.modelStorage.findModel(path) != null) client.prewarm(id)
@@ -1275,7 +1321,9 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     fun selectModel(model: LocalModelUi) {
         settings.setActiveModelPath(model.path)
+        settings.setManualCold(false)
         val profile = activeProfile.value ?: return
+        if (!settings.warmOnEnterValue()) return
         viewModelScope.launch {
             if (container.modelStorage.findModel(model.path) != null) {
                 client.prewarm(profile.id)
@@ -1287,7 +1335,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         viewModelScope.launch {
             if (settings.activeModelPathValue() == model.path) {
                 settings.setActiveModelPath(null)
-                client.unload()
+                client.unload(manual = false)
             }
             val deleted = withContext(Dispatchers.IO) {
                 container.modelStorage.deleteModel(model.path)
@@ -1308,14 +1356,23 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     fun setPrewarmOnBoot(enabled: Boolean) = settings.setPrewarmOnBoot(enabled)
 
+    fun setWarmOnEnter(enabled: Boolean) = settings.setWarmOnEnter(enabled)
+
+    fun setUnloadOnChatClose(enabled: Boolean) = settings.setUnloadOnChatClose(enabled)
+
+    fun setWarmOnInput(enabled: Boolean) = settings.setWarmOnInput(enabled)
+
     fun setShareChatHistory(enabled: Boolean) {
         settings.setShareChatHistory(enabled)
-        val profile = activeProfile.value ?: return
-        viewModelScope.launch {
-            val path = profile.modelPath.takeIf { it.isNotBlank() }
-                ?: settings.activeModelPathValue()
-            if (container.modelStorage.findModel(path) != null) {
-                client.prewarm(profile.id)
+        settings.setManualCold(false)
+        val profile = activeProfile.value
+        if (settings.warmOnEnterValue() && profile != null) {
+            viewModelScope.launch {
+                val path = profile.modelPath.takeIf { it.isNotBlank() }
+                    ?: settings.activeModelPathValue()
+                if (container.modelStorage.findModel(path) != null) {
+                    client.prewarm(profile.id)
+                }
             }
         }
         _uiMessages.tryEmit(

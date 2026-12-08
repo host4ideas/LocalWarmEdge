@@ -26,6 +26,7 @@ import io.github.host4ideas.localwarmedge.MainActivity
 import io.github.host4ideas.localwarmedge.data.db.PreloadedChat
 import io.github.host4ideas.localwarmedge.service.WarmPhase
 import io.github.host4ideas.localwarmedge.service.WarmSnapshot
+import io.github.host4ideas.localwarmedge.service.WarmStatusText
 import io.github.host4ideas.localwarmedge.ui.QuickOverlayActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,12 +54,7 @@ fun WarmSnapshot.dotColor(): Color = when (phase) {
     WarmPhase.IDLE -> WidgetPalette.Gray
 }
 
-fun WarmSnapshot.shortLabel(): String = when (phase) {
-    WarmPhase.READY -> "WARM"
-    WarmPhase.LOADING -> "HEATING"
-    WarmPhase.ERROR -> "CHECK"
-    WarmPhase.IDLE -> "COLD"
-}
+fun WarmSnapshot.shortLabel(): String = WarmStatusText.label(phase, compact = true)
 
 fun PreloadedChat.widgetSubtitle(): String = when {
     supportsVision -> "Vision + text"
@@ -111,13 +107,11 @@ object WidgetUpdater {
         scope.launch {
             runCatching { AiControlWidget().updateAll(appContext) }
             runCatching { PreloadedChatDeckWidget().updateAll(appContext) }
-            runCatching { ChatTranscriptWidget().updateAll(appContext) }
         }
     }
 
     suspend fun updateAll(context: Context) {
         runCatching { AiControlWidget().updateAll(context.applicationContext) }
         runCatching { PreloadedChatDeckWidget().updateAll(context.applicationContext) }
-        runCatching { ChatTranscriptWidget().updateAll(context.applicationContext) }
     }
 }
