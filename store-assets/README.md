@@ -8,7 +8,7 @@ website. They contain no user data, model weights or personal information.
 | `app-icon-512.png` | App icon | 512 × 512 px, 32-bit PNG, no transparency |
 | `feature-graphic-1024x500.png` | Feature graphic | 1024 × 500 px PNG |
 | `store-listing.md` | Title, short description and full description for `en-US`, `es-ES`, `fr-FR`, `de-DE` | — |
-| `release-notes-3.5.0.md` | Play Store "What's new" copy for 3.5.0 in four languages | 359-381 chars each |
+| `release-notes-3.5.1.md` | Play Store "What's new" copy for 3.5.1 in four languages | 277-337 chars each |
 | `screenshots/` | Six phone screenshots for the store listing | 1080 × 1920 px each |
 | `LocalWarmEdge-FGS-demo.mp4` | Foreground-service demo video for Play Console | 1080 × 2400, 24.7 s |
 | `icon.html` | Editable source for the icon | — |

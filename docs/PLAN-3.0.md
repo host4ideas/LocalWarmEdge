@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.5.0 / versionCode 12** (widget consolidation, reasoning UI and warm-control release).
+> Current target: **3.5.1 / versionCode 13** (donation and model-creation links release).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -753,6 +753,16 @@ Warm and Unload controls.
 - Localized 3.5.0 release notes: en 359, es 361, fr 368, de 381 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
+### 3.5.1 release artifacts
+- Version `3.5.1` / `versionCode 13`; About links for PayPal donations and LiteRT-LM Forge.
+- Signed AAB SHA-256: `BA572ABD6D73F69BCA57E0D15A885CF65128A603433DAD24AE2CB1DC591695A4`.
+- Release APK SHA-256: `DE241367E83B297294A6501E798138E05A4317EA3CD9046219CE5866CBA66DDA`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="13"`, `versionName="3.5.1"`.
+- `testDebugUnitTest`: 82 passed; `lintRelease`: 0 errors / 77 warnings.
+- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v13-signed.aab`.
+- Localized 3.5.1 release notes: en 277, es 300, fr 337, de 320 characters.
+- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+
 ## P15 — Widget consolidation and deterministic targets
 
 **Status:** DONE — 2026-12-08
@@ -1286,3 +1296,5 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-08 | 3.5 reasoning | Added shared 48 dp ReasoningBlock; collapsed by default in chat and QuickOverlay |
 | 2026-12-08 | 3.5 warm settings | Added warm-on-entry, unload-on-close and warm-on-input settings; manual Unload marker; unified Cold/Warming/Warm/Error labels; 82 JVM tests |
 | 2026-12-08 | 3.5 release | `3.5.0` / `versionCode 12` signed APK/AAB built and verified; 6 connected tests pass; APK + APK-only checksums published |
+| 2026-12-09 | 3.5.1 About links | Added `Donate with PayPal` and `Create models` (LiteRT-LM Forge) buttons to Settings → About; README support/converter links; 82 JVM tests pass |
+| 2026-12-09 | 3.5.1 release | `3.5.1` / `versionCode 13` signed APK/AAB built and verified; APK + APK-only checksums published |
