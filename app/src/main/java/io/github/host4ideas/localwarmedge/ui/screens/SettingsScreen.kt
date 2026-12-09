@@ -40,7 +40,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Info
@@ -608,6 +610,16 @@ fun SettingsScreen(viewModel: MainViewModel) {
                         }
                         OutlinedButton(
                             onClick = {
+                                openUrl(context, "https://github.com/host4ideas/litertlm-forge")
+                            },
+                            modifier = Modifier.testTag("forge_repo"),
+                        ) {
+                            Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Create models")
+                        }
+                        OutlinedButton(
+                            onClick = {
                                 openUrl(
                                     context,
                                     "https://host4ideas.github.io/LocalWarmEdge/privacy.html",
@@ -630,6 +642,30 @@ fun SettingsScreen(viewModel: MainViewModel) {
                             Spacer(Modifier.width(6.dp))
                             Text("Feedback")
                         }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Need a compatible model? LiteRT-LM Forge converts Hugging Face or PyTorch " +
+                            "models into Android-ready .litertlm bundles.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            openUrl(context, "https://www.paypal.me/felixmartinezmb")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("donate_paypal"),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Favorite,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Donate with PayPal")
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(

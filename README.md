@@ -182,8 +182,10 @@ compatible bundle:
 - Any other LiteRT-LM compatible `.litertlm` bundle you import yourself
 
 Converting a custom Hugging Face/PyTorch model to `.litertlm` needs a computer; the Android app is
-the runtime/import target. See [`docs/MODEL-CREATION.md`](docs/MODEL-CREATION.md) for the conversion
-pipeline, Android feasibility limits and the proposed desktop Model Forge.
+the runtime/import target. Use [LiteRT-LM Forge](https://github.com/host4ideas/litertlm-forge) for the
+packaged CLI/Docker conversion workflow. See also
+[`docs/MODEL-CREATION.md`](docs/MODEL-CREATION.md) for the conversion pipeline, Android feasibility
+limits and the desktop Model Forge background.
 
 The catalog pins each file to a commit hash and builds the download URL locally; nothing is fetched
 from a mutable "latest" tag. Gated models reuse the encrypted Hugging Face token from Settings, and
@@ -455,6 +457,11 @@ implemented and tracked with acceptance criteria, scope decisions and verificati
 [`docs/PLAN-3.0.md`](docs/PLAN-3.0.md). Deferred items are listed there for later releases.
 
 ---
+
+## Support
+
+LocalWarmEdge is free and open source. If it saves you time, you can
+[donate via PayPal](https://www.paypal.me/felixmartinezmb).
 
 ## License
 
