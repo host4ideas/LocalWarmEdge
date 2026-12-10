@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.5.2 / versionCode 14** (local `/code` and reliable Termux results).
+> Current target: **3.5.3 / versionCode 15** (chat scrolling and keyboard spacing fixes).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -782,6 +782,17 @@ Warm and Unload controls.
 - Localized 3.5.2 release notes: en 470, es 461, fr 476, de 425 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
+### 3.5.3 release artifacts
+- Version `3.5.3` / `versionCode 15`; chat opens at the newest message, stream follows the bottom,
+  scroll-up pauses following, bottom navigation hides while the keyboard is open.
+- Signed AAB SHA-256: `6B4D08FF9D2F92997F8E9362A6CC98E3A32F0E220180AC38254A45F2AE163D84`.
+- Release APK SHA-256: `8358DDD60389C9C18B6E618EF769000951B00DAA2ADEFB9A60373B358397832B`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="15"`, `versionName="3.5.3"`.
+- `testDebugUnitTest`: 88 passed; `lintRelease`: 0 errors / 76 warnings.
+- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v15-signed.aab`.
+- Localized 3.5.3 release notes: en 396, es 410, fr 415, de 394 characters.
+- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+
 ## P15 — Widget consolidation and deterministic targets
 
 **Status:** DONE — 2026-12-08
@@ -1319,3 +1330,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-09 | 3.5.1 release | `3.5.1` / `versionCode 13` signed APK/AAB built and verified; APK + APK-only checksums published |
 | 2026-12-10 | Terminal reliability + local `/code` | Termux results via `PendingIntent` and permission preflight; Tools actions wrap and include Grant; `/code` runs on the on-device model with remote fallback; 88 JVM tests, lint 0 errors |
 | 2026-12-10 | 3.5.2 release | `3.5.2` / `versionCode 14` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; APK + APK-only checksums published |
+| 2026-12-10 | Chat scrolling + IME | Chat opens at the newest message; streaming follows the bottom, pauses on scroll-up and resumes on send; bottom nav hides and the IME inset gap is removed |
