@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +69,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,6 +90,9 @@ import io.github.host4ideas.localwarmedge.ui.components.InfoChip
 import io.github.host4ideas.localwarmedge.ui.components.SectionTitle
 import io.github.host4ideas.localwarmedge.ui.theme.WarmGreen
 
+private const val TERMUX_RUN_PERMISSION = "com.termux.permission.RUN_COMMAND"
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExtensionsScreen(viewModel: MainViewModel) {
     val models by viewModel.models.collectAsStateWithLifecycle()
@@ -100,6 +106,7 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
     val terminalMode by viewModel.terminalMode.collectAsStateWithLifecycle()
     val terminalProjectPath by viewModel.terminalProjectPath.collectAsStateWithLifecycle()
     val termuxAvailable by viewModel.termuxAvailable.collectAsStateWithLifecycle()
+    val termuxPermissionGranted by viewModel.termuxPermissionGranted.collectAsStateWithLifecycle()
     val secondaryModelPath by viewModel.secondaryModelPath.collectAsStateWithLifecycle()
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
     val extensionBusy by viewModel.extensionBusy.collectAsStateWithLifecycle()
@@ -145,6 +152,17 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
             }
             viewModel.setTerminalProject(uri)
         }
+    }
+
+    val termuxPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        viewModel.onTermuxPermissionResult(granted)
+    }
+
+    // Termux may have been installed or its permission granted while this tab was hidden.
+    LaunchedEffect(Unit) {
+        viewModel.refreshTermux()
     }
 
     val selectedModel = models.firstOrNull { it.path == secondaryModelPath }
@@ -555,7 +573,7 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
         item {
             SectionTitle(
                 "Coding terminal",
-                "Run /code in Termux. Auto mode executes commands without per-command prompts.",
+                "Run /code with the on-device model in a Termux project. Ask approves once; Auto runs directly.",
             )
         }
         item {
@@ -564,14 +582,21 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                     Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (termuxAvailable) "Termux detected" else "Termux not detected",
+                        when {
+                            !termuxAvailable -> "Termux not detected"
+                            !termuxPermissionGranted -> "Termux detected · permission needed"
+                            else -> "Termux ready"
+                        },
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.weight(1f))
                     if (terminalMode == TerminalMode.AUTO) InfoChip("AUTO", color = WarmGreen)
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     TerminalMode.entries.forEach { mode ->
                         FilterChip(
                             selected = terminalMode == mode,
@@ -601,26 +626,50 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (termuxAvailable && !termuxPermissionGranted) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Android has not allowed LocalWarmEdge to run commands in Termux. Grant " +
+                            "the permission, then tap Test.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
-                Row {
-                    OutlinedButton(onClick = { terminalFolderLauncher.launch(null) }) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { terminalFolderLauncher.launch(null) },
+                        modifier = Modifier.testTag("terminal_folder_button"),
+                    ) {
                         Text("Choose folder")
                     }
-                    Spacer(Modifier.width(8.dp))
                     OutlinedButton(onClick = viewModel::openTermux) {
                         Text("Open Termux")
                     }
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = viewModel::testTerminal) {
+                    OutlinedButton(
+                        onClick = viewModel::testTerminal,
+                        modifier = Modifier.testTag("terminal_test_button"),
+                    ) {
                         Text("Test")
+                    }
+                    if (termuxAvailable && !termuxPermissionGranted) {
+                        Button(
+                            onClick = { termuxPermissionLauncher.launch(TERMUX_RUN_PERMISSION) },
+                            modifier = Modifier.testTag("terminal_grant_button"),
+                        ) {
+                            Text("Grant permission")
+                        }
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Use /code in Chat. Termux must allow external apps " +
-                        "(allow-external-apps=true) and grant LocalWarmEdge the Run commands " +
-                        "permission. Ask mode shows one approval per coding task; Auto runs the " +
-                        "agent's commands directly in the selected folder.",
+                    "Use /code in Chat. The selected on-device model plans the task and runs one " +
+                        "approved shell command at a time in this folder; a remote endpoint is " +
+                        "only needed when no local model is selected. Termux must allow external " +
+                        "apps (allow-external-apps=true) and have storage access to the folder.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

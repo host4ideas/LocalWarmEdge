@@ -61,13 +61,54 @@ object CodingProtocol {
         appendLine("- When the task is complete, reply normally with a concise summary and no marker.")
     }
 
+    /**
+     * Prompt for the on-device model. Small local models need a more explicit contract than the
+     * remote endpoint prompt: one fresh shell per command, a single marker line, and no questions.
+     */
+    fun localSystemPrompt(project: TerminalProject): String = buildString {
+        appendLine("You are an autonomous coding agent running entirely on this Android phone.")
+        appendLine("Your working project directory is:")
+        appendLine(project.path)
+        appendLine()
+        appendLine("To run one shell command, write exactly one line and nothing else:")
+        appendLine("$RUN_MARKER <command>")
+        appendLine("The app runs that command in the project directory and replies with stdout,")
+        appendLine("stderr and the exit code. Then decide the next single command, or finish.")
+        appendLine()
+        appendLine("Example reply:")
+        appendLine("$RUN_MARKER ls -la")
+        appendLine()
+        appendLine("Rules:")
+        appendLine("- Each command starts in a fresh shell. Use && or cd in the same command.")
+        appendLine("- Inspect before editing: ls, cat, sed -n, grep -R, git status.")
+        appendLine("- Use non-interactive flags (for example -y, --yes, -q).")
+        appendLine("- Never use sudo, su, pm uninstall, dd to block devices, mkfs, reboot or mount.")
+        appendLine("- Never ask a question. If something is unclear, inspect the project first.")
+        appendLine("- Output only one $RUN_MARKER line per reply, or a final summary without it.")
+        appendLine("- When the task is complete, reply with a short summary and no marker.")
+    }
+
+    fun localTaskMessage(task: String, project: TerminalProject): String = buildString {
+        appendLine("Task: ${task.trim()}")
+        appendLine("Project directory: ${project.path}")
+        appendLine()
+        append("Start by inspecting the project. Reply with one $RUN_MARKER line or a final summary.")
+    }
+
     fun parseCommand(text: String): String? {
-        return text.lineSequence()
-            .map { it.trim() }
-            .firstOrNull { it.startsWith(RUN_MARKER, ignoreCase = true) }
-            ?.substring(RUN_MARKER.length)
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
+        val lines = text.lines().map { it.trim().trimStart('-', '*', '>').trim() }
+        val index = lines.indexOfFirst { it.startsWith(RUN_MARKER, ignoreCase = true) }
+        if (index < 0) return null
+        val inline = lines[index].substring(RUN_MARKER.length).trim()
+        val command = inline.ifBlank {
+            lines.drop(index + 1).firstOrNull { it.isNotBlank() }.orEmpty()
+        }
+        return command.trim()
+            .removePrefix("**")
+            .trim()
+            .removeSurrounding("`")
+            .trim()
+            .takeIf { it.isNotEmpty() }
     }
 
     fun resultMessage(result: TerminalRunResult): String = buildString {

@@ -67,4 +67,30 @@ class TerminalProjectTest {
         assertEquals(true, prompt.contains("[[RUN]]"))
         assertEquals(true, prompt.contains("/storage/emulated/0/Documents/App"))
     }
+
+    @Test
+    fun codingProtocolToleratesLocalModelFormatting() {
+        assertEquals(
+            "ls -la",
+            CodingProtocol.parseCommand("- [[RUN]] `ls -la`"),
+        )
+        assertEquals(
+            "pwd",
+            CodingProtocol.parseCommand("[[RUN]]\n`pwd`"),
+        )
+        assertEquals(
+            "git status",
+            CodingProtocol.parseCommand("**[[RUN]]** git status"),
+        )
+    }
+
+    @Test
+    fun localCodingPromptRequiresOneMarkerAndFreshShells() {
+        val prompt = CodingProtocol.localSystemPrompt(
+            TerminalProject("content://tree", "/storage/emulated/0/Documents/App", "App"),
+        )
+        assertEquals(true, prompt.contains("[[RUN]]"))
+        assertEquals(true, prompt.contains("fresh shell"))
+        assertEquals(true, prompt.contains("/storage/emulated/0/Documents/App"))
+    }
 }

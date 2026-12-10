@@ -1,0 +1,56 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * This file is part of LocalWarmEdge.
+ *
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
+ *
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.host4ideas.localwarmedge.core
+
+/**
+ * Pure mapping from the Termux RUN_COMMAND result bundle to [TerminalRunResult]. Keeping this
+ * separate from the Android receiver makes the failure handling easy to unit test.
+ */
+object TerminalResultFormat {
+    /** `Activity.RESULT_OK`; Termux sends this when no internal Termux error was raised. */
+    const val NO_TERMUX_ERROR = -1
+
+    fun runResult(
+        stdout: String?,
+        stderr: String?,
+        exitCode: Int?,
+        errCode: Int,
+        errMsg: String?,
+    ): TerminalRunResult {
+        val output = listOf(stdout.orEmpty(), stderr.orEmpty())
+            .filter { it.isNotBlank() }
+            .joinToString("\n")
+            .trim()
+            .take(MAX_OUTPUT)
+        val error = when {
+            !errMsg.isNullOrBlank() -> errMsg.trim().take(MAX_ERROR)
+            errCode != NO_TERMUX_ERROR ->
+                "Termux reported an internal error (code $errCode)."
+            else -> null
+        }
+        return TerminalRunResult(
+            exitCode = exitCode,
+            output = output,
+            error = error,
+        )
+    }
+
+    private const val MAX_OUTPUT = 30_000
+    private const val MAX_ERROR = 2_000
+}

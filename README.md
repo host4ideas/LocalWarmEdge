@@ -58,7 +58,7 @@ Cold starts are for coffee.
 | **Model handoff** | `/handoff prompt` runs the selected secondary model. **Automatic model handoff** lets the model choose it for device actions or specialized work. Built-in catalog entry `MobileActions-270M` (gated) can propose JSON device actions; only an allow-list is executable and every action requires confirmation. |
 | **Skills** | Install Markdown/JSON skills or a registry index from any HTTPS URL in **Tools**. Installed skills appear in the chat `/` menu and inject their instructions for one turn. |
 | **Device actions skill** | A bundled `/device-actions` skill turns one request into a confirmation-gated JSON action: open app/URL/settings, share text, flashlight, contact, email, map location or calendar draft. |
-| **Coding agent** | `/code task` runs a bounded multi-step coding agent against your OpenAI-compatible endpoint. It executes shell commands in a Termux project folder and feeds the output back to the model. Modes: Off, Ask (one approval per task) or Auto. |
+| **Coding agent** | `/code task` runs a bounded multi-step coding agent on the selected on-device model, with an OpenAI-compatible endpoint as fallback. It executes shell commands in a Termux project folder and feeds the output back to the model. Modes: Off, Ask (one approval per task) or Auto. |
 | **MCP** | Connect MCP servers over HTTPS using the HTTP/SSE transport (loopback HTTP is allowed for development), import tools via `tools/list`, refresh them, and call with `/mcp server tool {"json":"args"}`. stdio is intentionally unsupported on Android. |
 | **Remote AI** | Enable an HTTPS OpenAI-compatible endpoint in **Tools** (loopback/emulator HTTP is allowed for testing), then Send streams from the remote server. The app is a client to the user's server, never a developer proxy. |
 | **LAN preview server** | Serve the sample site or a SAF folder read-only on the local network (default port 8080) while the Tools screen is open; stop closes the socket. |
@@ -68,7 +68,7 @@ Cold starts are for coffee.
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
 | **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
 | **Zero telemetry** | No analytics, crash reporting, ads or account. Network features (downloads, skills, MCP, remote AI, LAN preview) are off by default and user-started. |
-| **Tests** | 82 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping, RAM limits, widget target routing, warm policy and status text; instrumented Compose/FTS5 E2E tests. |
+| **Tests** | 88 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping/result parsing, RAM limits, widget target routing, warm policy and status text; instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -292,7 +292,7 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 | `/handoff prompt` | Runs one prompt on the secondary model; JSON device actions are parsed and require confirmation. Needs **Allow model handoffs**. |
 | `/skill <id> prompt` | Injects one installed skill's instructions into the next local prompt. Typing `/` lists installed skills. |
 | `/device-actions request` | Uses the bundled Device actions skill to produce one safe action. The app validates it and asks for confirmation. |
-| `/code task` | Runs the multi-step coding agent in the selected Termux project. Requires a remote AI endpoint and terminal mode Ask or Auto. |
+| `/code task` | Runs the multi-step coding agent in the selected Termux project. Uses the selected on-device model when available, otherwise a remote AI endpoint. Needs terminal mode Ask or Auto. |
 | `/mcp server tool {"key":"value"}` | Calls an imported MCP tool and posts its result in the chat. |
 | `/remote prompt` | Sends one prompt to the configured remote endpoint even if remote mode is off. |
 
@@ -307,11 +307,13 @@ allow-external-apps=true
 
 3. Grant LocalWarmEdge the **Run commands in Termux environment** permission in Android Settings.
 4. In **Tools → Coding terminal**, choose **Ask** or **Auto** and select a Termux project folder.
-5. Add an OpenAI-compatible remote endpoint, then use `/code <task>` in Chat.
+5. Select an on-device model, then use `/code <task>` in Chat. A remote endpoint is only used when
+   no local model is selected.
 
 Ask mode shows one approval per task; Auto mode runs the agent's commands in the selected project
-without further prompts. Root, partition and destructive system commands remain blocked. Termux
-returns stdout, stderr and the exit code through its `RUN_COMMAND` result files.
+without further prompts. Root, partition and destructive system commands remain blocked. The warm
+chat model is unloaded while the local coding agent works, so only one model copy is in RAM. Termux
+returns stdout, stderr, the exit code and setup errors through the `RUN_COMMAND` PendingIntent.
 
 ### Backend tips
 

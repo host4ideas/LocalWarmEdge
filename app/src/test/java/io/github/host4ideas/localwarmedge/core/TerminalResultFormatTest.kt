@@ -1,0 +1,81 @@
+/*
+ * Copyright 2026 LocalWarmEdge contributors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * This file is part of LocalWarmEdge.
+ *
+ * LocalWarmEdge is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, version 3 of the License.
+ *
+ * LocalWarmEdge is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with LocalWarmEdge. If not, see <https://www.gnu.org/licenses/>.
+ */
+package io.github.host4ideas.localwarmedge.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TerminalResultFormatTest {
+    @Test
+    fun successKeepsOutputAndExitCode() {
+        val result = TerminalResultFormat.runResult(
+            stdout = "hello\n",
+            stderr = "",
+            exitCode = 0,
+            errCode = TerminalResultFormat.NO_TERMUX_ERROR,
+            errMsg = null,
+        )
+        assertNull(result.error)
+        assertEquals(0, result.exitCode)
+        assertEquals("hello", result.output)
+        assertTrue(result.isSuccess)
+    }
+
+    @Test
+    fun combinesStdoutAndStderr() {
+        val result = TerminalResultFormat.runResult(
+            stdout = "out",
+            stderr = "warn",
+            exitCode = 2,
+            errCode = TerminalResultFormat.NO_TERMUX_ERROR,
+            errMsg = null,
+        )
+        assertNull(result.error)
+        assertEquals("out\nwarn", result.output)
+        assertFalse(result.isSuccess)
+    }
+
+    @Test
+    fun termuxSetupErrorIsSurfaced() {
+        val result = TerminalResultFormat.runResult(
+            stdout = null,
+            stderr = null,
+            exitCode = null,
+            errCode = 1,
+            errMsg = "allow-external-apps property is not set to true",
+        )
+        assertEquals("allow-external-apps property is not set to true", result.error)
+        assertFalse(result.isSuccess)
+    }
+
+    @Test
+    fun internalErrorWithoutMessageGetsFallback() {
+        val result = TerminalResultFormat.runResult(
+            stdout = null,
+            stderr = null,
+            exitCode = null,
+            errCode = 1,
+            errMsg = null,
+        )
+        assertEquals("Termux reported an internal error (code 1).", result.error)
+    }
+}

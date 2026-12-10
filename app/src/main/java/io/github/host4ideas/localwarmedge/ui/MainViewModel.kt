@@ -30,12 +30,14 @@ import io.github.host4ideas.localwarmedge.core.CatalogModel
 import io.github.host4ideas.localwarmedge.core.ChatImageStore
 import io.github.host4ideas.localwarmedge.core.CodingAgent
 import io.github.host4ideas.localwarmedge.core.CodingEvent
+import io.github.host4ideas.localwarmedge.core.CodingResult
 import io.github.host4ideas.localwarmedge.core.DeviceAction
 import io.github.host4ideas.localwarmedge.core.DeviceActionParser
 import io.github.host4ideas.localwarmedge.core.ExtensionsStore
 import io.github.host4ideas.localwarmedge.core.GalleryImport
 import io.github.host4ideas.localwarmedge.core.HttpFetch
 import io.github.host4ideas.localwarmedge.core.HuggingFaceUrl
+import io.github.host4ideas.localwarmedge.core.LocalCodingAgent
 import io.github.host4ideas.localwarmedge.core.ModelDownloadScheduler
 import io.github.host4ideas.localwarmedge.core.ModelDownloadWorker
 import io.github.host4ideas.localwarmedge.core.ModelStorage
@@ -107,6 +109,10 @@ private data class SkillExpansion(
 )
 
 private const val DEVICE_ACTIONS_SKILL = "device-actions"
+private const val TERMUX_PERMISSION_HINT =
+    "Grant LocalWarmEdge the \"Run commands in Termux environment\" permission: Android " +
+        "Settings → Apps → LocalWarmEdge → Permissions → Additional permissions. The Tools → " +
+        "Coding terminal card also has a Grant button."
 
 data class DownloadUi(
     val running: Boolean = false,
@@ -158,6 +164,10 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     private val _termuxAvailable = MutableStateFlow(container.termuxBridge.isAvailable())
     val termuxAvailable: StateFlow<Boolean> = _termuxAvailable.asStateFlow()
+
+    private val _termuxPermissionGranted =
+        MutableStateFlow(container.termuxBridge.hasRunPermission())
+    val termuxPermissionGranted: StateFlow<Boolean> = _termuxPermissionGranted.asStateFlow()
 
     private val _pendingCodingTask = MutableStateFlow<String?>(null)
     val pendingCodingTask: StateFlow<String?> = _pendingCodingTask.asStateFlow()
@@ -284,6 +294,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     /** Called when the app enters the foreground. Warms only when the user asked for it. */
     fun onAppEntered() {
         refreshModels()
+        refreshTermux()
         autoWarmIfAllowed()
     }
 
@@ -294,6 +305,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     /** First non-blank input in the chat surface. */
     fun onChatInput() {
+        if (codingJob?.isActive == true) return
         if (!settings.warmOnInputValue()) return
         val profile = activeProfile.value ?: return
         val path = profile.modelPath.takeIf { it.isNotBlank() }
@@ -317,6 +329,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     }
 
     private fun autoWarmIfAllowed() {
+        if (codingJob?.isActive == true) return
         val allowed = WarmPolicy.shouldWarmOnEnter(
             enabled = settings.warmOnEnterValue(),
             phase = warm.value.phase,
@@ -681,6 +694,24 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     fun refreshTermux() {
         _termuxAvailable.value = container.termuxBridge.isAvailable()
+        _termuxPermissionGranted.value = container.termuxBridge.hasRunPermission()
+    }
+
+    /**
+     * Called after the system permission dialog. The Termux permission is a dangerous permission
+     * declared by Termux, so it can be granted only by the user; a denial needs explicit steps.
+     */
+    fun onTermuxPermissionResult(granted: Boolean) {
+        refreshTermux()
+        if (granted && _termuxPermissionGranted.value) {
+            _uiMessages.tryEmit("Termux permission granted. Tap Test to verify.")
+        } else {
+            _uiMessages.tryEmit(
+                "Permission not granted. Open Android Settings → Apps → LocalWarmEdge → " +
+                    "Permissions → Additional permissions and allow \"Run commands in Termux " +
+                    "environment\".",
+            )
+        }
     }
 
     fun openTermux() {
@@ -698,8 +729,13 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         viewModelScope.launch {
             _uiMessages.tryEmit("Testing Termux…")
             val result = withContext(Dispatchers.IO) {
-                container.termuxBridge.run(project, "pwd && echo LWE_TERMUX_OK")
+                container.termuxBridge.run(
+                    project = project,
+                    command = "pwd && echo LWE_TERMUX_OK",
+                    timeoutMs = 45_000L,
+                )
             }
+            refreshTermux()
             _uiMessages.tryEmit(
                 when {
                     result.error != null -> "Terminal: ${result.error}"
@@ -723,47 +759,58 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     private fun submitCodingTask(task: String, profile: PreloadedChat) {
         if (task.isBlank()) {
-            _uiMessages.tryEmit("Use /code followed by the coding task.")
+            codingFailure(profile, "Use /code followed by the coding task.")
+            return
+        }
+        if (settings.terminalModeValue() == TerminalMode.OFF) {
+            codingFailure(profile, "Enable the coding terminal in Tools first.")
+            return
+        }
+        if (currentTerminalProject() == null) {
+            codingFailure(profile, "Choose a project folder in Tools first.")
+            return
+        }
+        if (!container.termuxBridge.isAvailable()) {
+            codingFailure(profile, "Termux is not installed. Install it from F-Droid or GitHub.")
+            return
+        }
+        if (!container.termuxBridge.hasRunPermission()) {
+            codingFailure(profile, TERMUX_PERMISSION_HINT)
+            return
+        }
+        if (localCodingModel(profile) == null && _remoteEndpoint.value == null) {
+            codingFailure(
+                profile,
+                "No model is available for /code. Import and select a .litertlm model, or add " +
+                    "an OpenAI-compatible endpoint in Tools → Remote AI.",
+            )
             return
         }
         when (settings.terminalModeValue()) {
-            TerminalMode.OFF -> {
-                _uiMessages.tryEmit("Enable the coding terminal in Tools first.")
-                return
-            }
-            TerminalMode.ASK -> {
-                if (currentTerminalProject() == null) {
-                    _uiMessages.tryEmit("Choose a project folder in Tools first.")
-                    return
-                }
-                if (_remoteEndpoint.value == null) {
-                    _uiMessages.tryEmit("Add a remote AI endpoint for the coding agent first.")
-                    return
-                }
-                if (!container.termuxBridge.isAvailable()) {
-                    _uiMessages.tryEmit("Termux is not installed.")
-                    return
-                }
-                _pendingCodingTask.value = task
-                return
-            }
+            TerminalMode.OFF -> Unit
+            TerminalMode.ASK -> _pendingCodingTask.value = task
             TerminalMode.AUTO -> startCodingAgent(task, profile)
         }
     }
 
     private fun startCodingAgent(task: String, profile: PreloadedChat) {
-        val endpoint = _remoteEndpoint.value
-        if (endpoint == null) {
-            _uiMessages.tryEmit("Add a remote AI endpoint for the coding agent first.")
-            return
-        }
         val project = currentTerminalProject()
         if (project == null) {
-            _uiMessages.tryEmit("Choose a project folder in Tools first.")
+            codingFailure(profile, "Choose a project folder in Tools first.")
             return
         }
         if (!container.termuxBridge.isAvailable()) {
-            _uiMessages.tryEmit("Termux is not installed.")
+            codingFailure(profile, "Termux is not installed. Install it from F-Droid or GitHub.")
+            return
+        }
+        if (!container.termuxBridge.hasRunPermission()) {
+            codingFailure(profile, TERMUX_PERMISSION_HINT)
+            return
+        }
+        val localModel = localCodingModel(profile)
+        val endpoint = _remoteEndpoint.value
+        if (localModel == null && endpoint == null) {
+            codingFailure(profile, "Add a remote AI endpoint or select a local model first.")
             return
         }
         codingJob?.cancel()
@@ -771,34 +818,21 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         _streaming.value = StreamingUi(
             requestId = requestId,
             profileId = profile.id,
-            status = "Coding agent starting…",
+            status = if (localModel != null) {
+                "Preparing the on-device coding model…"
+            } else {
+                "Coding agent starting…"
+            },
         )
         codingJob = viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 container.chatRepository.addUserMessage(profile.id, "/code $task")
             }
             try {
-                val agent = CodingAgent(container.remoteClient, container.termuxBridge)
-                val result = agent.run(
-                    endpoint = endpoint,
-                    token = container.secureTokenStore.getSecret("remote_token"),
-                    task = task,
-                    project = project,
-                ) { event ->
-                    val current = _streaming.value ?: return@run
-                    _streaming.value = when (event) {
-                        is CodingEvent.Command -> current.copy(
-                            status = "Running: ${event.command.take(90)}",
-                        )
-                        is CodingEvent.Output -> current.copy(
-                            status = if (event.error != null) {
-                                "Command error: ${event.error.take(90)}"
-                            } else {
-                                "Command finished (exit ${event.exitCode ?: "?"})"
-                            },
-                        )
-                        is CodingEvent.Notice -> current.copy(status = event.message)
-                    }
+                val result = if (localModel != null) {
+                    runLocalCodingAgent(task, profile, project, localModel, requestId)
+                } else {
+                    runRemoteCodingAgent(task, endpoint!!, project, requestId)
                 }
                 val answer = buildString {
                     append(result.finalText.trim())
@@ -838,6 +872,84 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                 codingJob = null
             }
         }
+    }
+
+    private suspend fun runLocalCodingAgent(
+        task: String,
+        profile: PreloadedChat,
+        project: TerminalProject,
+        model: File,
+        requestId: String,
+    ): CodingResult {
+        // Two engines holding the same model would exhaust RAM on most phones.
+        if (warm.value.phase == WarmPhase.READY || warm.value.phase == WarmPhase.LOADING) {
+            updateCodingStatus(requestId, "Unloading the warm chat model…")
+            client.unload(manual = false)
+            val unloaded = withTimeoutOrNull(10_000) {
+                warm.first { it.phase == WarmPhase.IDLE || it.phase == WarmPhase.ERROR }
+            }
+            check(unloaded != null) {
+                "The warm chat model did not unload. Tap Unload in the chat, then retry /code."
+            }
+        }
+        return LocalCodingAgent(app, container.termuxBridge).run(
+            modelPath = model.absolutePath,
+            backend = profile.backend,
+            task = task,
+            project = project,
+        ) { event ->
+            updateCodingStatus(requestId, codingStatus(event))
+        }
+    }
+
+    private suspend fun runRemoteCodingAgent(
+        task: String,
+        endpoint: RemoteEndpoint,
+        project: TerminalProject,
+        requestId: String,
+    ): CodingResult {
+        val agent = CodingAgent(container.remoteClient, container.termuxBridge)
+        return agent.run(
+            endpoint = endpoint,
+            token = container.secureTokenStore.getSecret("remote_token"),
+            task = task,
+            project = project,
+        ) { event ->
+            updateCodingStatus(requestId, codingStatus(event))
+        }
+    }
+
+    private fun codingStatus(event: CodingEvent): String = when (event) {
+        is CodingEvent.Command -> "Running: ${event.command.take(90)}"
+        is CodingEvent.Output -> if (event.error != null) {
+            "Command error: ${event.error.take(90)}"
+        } else {
+            "Command finished (exit ${event.exitCode ?: "?"})"
+        }
+        is CodingEvent.Notice -> event.message
+    }
+
+    private fun updateCodingStatus(requestId: String, status: String) {
+        val current = _streaming.value ?: return
+        if (current.requestId == requestId) {
+            _streaming.value = current.copy(status = status)
+        }
+    }
+
+    /** /code failures are written to the chat so they cannot disappear with a snackbar. */
+    private fun codingFailure(profile: PreloadedChat, message: String) {
+        _uiMessages.tryEmit(message)
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                container.chatRepository.addAssistantMessage(profile.id, message, isError = true)
+            }
+        }
+    }
+
+    private fun localCodingModel(profile: PreloadedChat): File? {
+        val path = profile.modelPath.takeIf { it.isNotBlank() }
+            ?: settings.activeModelPathValue()
+        return container.modelStorage.findModel(path)?.file
     }
 
     private fun currentTerminalProject(): TerminalProject? {

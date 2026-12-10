@@ -18,14 +18,14 @@
  */
 package io.github.host4ideas.localwarmedge.core
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
-import java.util.UUID
+import android.content.pm.PackageManager
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class TerminalRunResult(
     val exitCode: Int? = null,
@@ -48,8 +48,9 @@ interface TerminalRunner {
 
 /**
  * Bridges to Termux's RUN_COMMAND service. The model's command runs inside Termux, in the selected
- * project folder. Termux returns stdout, stderr and the exit code through a PendingIntent, so the
- * app never needs direct access to Termux's private data directory.
+ * project folder. Termux returns stdout, stderr, the exit code and any internal error through a
+ * PendingIntent, so failures such as `allow-external-apps=false` surface immediately instead of
+ * waiting for a result-file timeout.
  *
  * Prerequisites in Termux:
  * - `allow-external-apps=true` in ~/.termux/termux.properties
@@ -61,6 +62,11 @@ class TermuxBridge(context: Context) : TerminalRunner {
     override fun isAvailable(): Boolean = runCatching {
         appContext.packageManager.getPackageInfo(TERMUX_PACKAGE, 0)
         true
+    }.getOrDefault(false)
+
+    /** Whether the user granted the Termux "Run commands" permission to this app. */
+    fun hasRunPermission(): Boolean = runCatching {
+        appContext.checkSelfPermission(RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
     override fun openTerminal(): Boolean = runCatching {
@@ -81,16 +87,23 @@ class TermuxBridge(context: Context) : TerminalRunner {
                 error = "Termux is not installed. Install it from F-Droid or GitHub first.",
             )
         }
+        if (!hasRunPermission()) {
+            return@withContext TerminalRunResult(error = PERMISSION_ERROR)
+        }
         TerminalSafety.blockReason(command)?.let { reason ->
             return@withContext TerminalRunResult(error = reason)
         }
-        val root = DocumentFile.fromTreeUri(appContext, Uri.parse(project.treeUri))
-            ?: return@withContext TerminalRunResult(error = "The project folder is unavailable.")
-        val logDir = root.findFile(LOG_DIR) ?: root.createDirectory(LOG_DIR)
-            ?: return@withContext TerminalRunResult(error = "Could not create the log folder.")
-        val token = UUID.randomUUID().toString().take(8)
-        val suffix = "-$token"
-        val resultDir = "${project.path}/$LOG_DIR"
+
+        val route = TermuxResultRegistry.register()
+        val resultIntent = Intent(appContext, TermuxResultReceiver::class.java)
+            .putExtra(TermuxResultReceiver.EXTRA_REQUEST_CODE, route.requestCode)
+            .putExtra(TermuxResultReceiver.EXTRA_TOKEN, route.token)
+        val pendingIntent = PendingIntent.getBroadcast(
+            appContext,
+            route.requestCode,
+            resultIntent,
+            PendingIntent.FLAG_ONE_SHOT or mutableFlag(),
+        )
 
         val intent = Intent(ACTION_RUN_COMMAND).apply {
             setClassName(TERMUX_PACKAGE, TERMUX_RUN_SERVICE)
@@ -98,80 +111,84 @@ class TermuxBridge(context: Context) : TerminalRunner {
             putExtra(EXTRA_ARGUMENTS, arrayOf("-lc", command))
             putExtra(EXTRA_WORKDIR, project.path)
             putExtra(EXTRA_BACKGROUND, true)
-            putExtra(EXTRA_RESULT_DIRECTORY, resultDir)
-            putExtra(EXTRA_RESULT_SINGLE_FILE, false)
-            putExtra(EXTRA_RESULT_FILES_SUFFIX, suffix)
+            putExtra(EXTRA_PENDING_INTENT, pendingIntent)
             putExtra(EXTRA_COMMAND_LABEL, "LocalWarmEdge command")
             putExtra(
                 EXTRA_COMMAND_DESCRIPTION,
                 "Runs a coding-agent command in the selected project folder.",
             )
         }
-        try {
-            appContext.startService(intent)
+        val started = try {
+            appContext.startService(intent) != null
+        } catch (error: SecurityException) {
+            TermuxResultRegistry.forget(route.requestCode)
+            pendingIntent.cancel()
+            return@withContext TerminalRunResult(error = PERMISSION_ERROR)
+        } catch (error: IllegalStateException) {
+            TermuxResultRegistry.forget(route.requestCode)
+            pendingIntent.cancel()
+            return@withContext TerminalRunResult(error = startFailure(error.message))
         } catch (error: Exception) {
+            TermuxResultRegistry.forget(route.requestCode)
+            pendingIntent.cancel()
+            return@withContext TerminalRunResult(error = startFailure(error.message))
+        }
+        if (!started) {
+            TermuxResultRegistry.forget(route.requestCode)
+            pendingIntent.cancel()
             return@withContext TerminalRunResult(
-                error = "Could not start Termux. Open Termux once, enable allow-external-apps, " +
-                    "and grant LocalWarmEdge the Run commands permission.",
+                error = "Termux did not accept the command. Open Termux once and try again.",
             )
         }
 
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            val errFile = logDir.findFile("err$suffix")
-            if (errFile != null && errFile.isFile) {
-                val errCode = readText(errFile).trim().toIntOrNull() ?: 0
-                val stdout = logDir.findFile("stdout$suffix")?.let(::readText).orEmpty()
-                val stderr = logDir.findFile("stderr$suffix")?.let(::readText).orEmpty()
-                val exitCode = logDir.findFile("exit_code$suffix")?.let(::readText)
-                    ?.trim()
-                    ?.toIntOrNull()
-                val errmsg = logDir.findFile("errmsg$suffix")?.let(::readText)
-                runCatching {
-                    logDir.listFiles().forEach { file ->
-                        if (file.name?.endsWith(suffix) == true) file.delete()
-                    }
-                }
-                return@withContext TerminalRunResult(
-                    exitCode = exitCode,
-                    output = listOf(stdout, stderr)
-                        .filter { it.isNotBlank() }
-                        .joinToString("\n")
-                        .trim()
-                        .take(30_000),
-                    error = errmsg?.trim()?.takeIf {
-                        errCode != 0 || it.isNotBlank()
-                    },
-                )
+        try {
+            val result = withTimeoutOrNull(timeoutMs) { route.result.await() }
+            if (result != null) {
+                return@withContext result
             }
-            delay(500)
+            TerminalRunResult(
+                timedOut = true,
+                error = "Termux did not return a result within ${timeoutMs / 1_000} s. " +
+                    "Open Termux once, set allow-external-apps=true in " +
+                    "~/.termux/termux.properties, allow Termux storage access, then try again.",
+            )
+        } finally {
+            TermuxResultRegistry.forget(route.requestCode)
+            pendingIntent.cancel()
         }
-        TerminalRunResult(
-            timedOut = true,
-            error = "The command did not finish in time.",
-        )
     }
 
-    private fun readText(file: DocumentFile): String = runCatching {
-        appContext.contentResolver.openInputStream(file.uri)?.use { stream ->
-            stream.bufferedReader().use { it.readText() }
-        }.orEmpty()
-    }.getOrDefault("")
+    private fun mutableFlag(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+
+    private fun startFailure(detail: String?): String {
+        val background = detail?.contains("background", ignoreCase = true) == true
+        return if (background) {
+            "Android blocked Termux while LocalWarmEdge was in the background. Keep the app open " +
+                "and try again."
+        } else {
+            "Could not start Termux. Open Termux once, enable allow-external-apps and grant " +
+                "LocalWarmEdge the Run commands permission.${detail?.let { " ($it)" }.orEmpty()}"
+        }
+    }
 
     private companion object {
         const val TERMUX_PACKAGE = "com.termux"
         const val TERMUX_RUN_SERVICE = "com.termux.app.RunCommandService"
         const val ACTION_RUN_COMMAND = "com.termux.RUN_COMMAND"
         const val TERMUX_BASH = "/data/data/com.termux/files/usr/bin/bash"
+        const val RUN_PERMISSION = "com.termux.permission.RUN_COMMAND"
         const val EXTRA_COMMAND_PATH = "com.termux.RUN_COMMAND_PATH"
         const val EXTRA_ARGUMENTS = "com.termux.RUN_COMMAND_ARGUMENTS"
         const val EXTRA_WORKDIR = "com.termux.RUN_COMMAND_WORKDIR"
         const val EXTRA_BACKGROUND = "com.termux.RUN_COMMAND_BACKGROUND"
-        const val EXTRA_RESULT_DIRECTORY = "com.termux.RUN_COMMAND_RESULT_DIRECTORY"
-        const val EXTRA_RESULT_SINGLE_FILE = "com.termux.RUN_COMMAND_RESULT_SINGLE_FILE"
-        const val EXTRA_RESULT_FILES_SUFFIX = "com.termux.RUN_COMMAND_RESULT_FILES_SUFFIX"
+        const val EXTRA_PENDING_INTENT = "com.termux.RUN_COMMAND_PENDING_INTENT"
         const val EXTRA_COMMAND_LABEL = "com.termux.RUN_COMMAND_LABEL"
         const val EXTRA_COMMAND_DESCRIPTION = "com.termux.RUN_COMMAND_DESCRIPTION"
-        const val LOG_DIR = ".lwe"
+
+        const val PERMISSION_ERROR =
+            "LocalWarmEdge does not have the \"Run commands in Termux environment\" permission. " +
+                "Open Android Settings → Apps → LocalWarmEdge → Permissions → Additional " +
+                "permissions and allow it."
     }
 }

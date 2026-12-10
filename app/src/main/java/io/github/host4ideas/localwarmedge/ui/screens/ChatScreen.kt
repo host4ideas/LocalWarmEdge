@@ -385,7 +385,9 @@ fun ChatScreen(
             text = {
                 Text(
                     "The coding agent can run shell commands in the Termux project without " +
-                        "asking again for each command. It may create or edit files there.\n\n" +
+                        "asking again for each command. It may create or edit files there. It " +
+                        "uses the selected on-device model when available, and the warm chat " +
+                        "model is unloaded while it works.\n\n" +
                         "Project: ${terminalProjectPath ?: "not selected"}\n\n" +
                         "Task: ${task.take(400)}",
                 )

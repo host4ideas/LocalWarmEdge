@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.5.1 / versionCode 13** (donation and model-creation links release).
+> Current target: **3.5.2 / versionCode 14** (local `/code` and reliable Termux results).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -614,14 +614,20 @@ commands without per-command prompts. Off disables the terminal entirely.
 - `TerminalProjectResolver` maps the Termux DocumentsProvider (`com.termux.documents`) to
   `/data/data/com.termux/files/home/...` and primary-storage SAF trees to their shared-storage path.
 - `TerminalSafety` blocks root, `pm uninstall`, raw block-device writes, `mkfs`, `reboot` and `mount`.
-- `TermuxBridge` sends `com.termux.RUN_COMMAND` to `RunCommandService` with a result directory and
-  reads the `err-*`, `stdout-*`, `stderr-*`, `exit_code-*` and `errmsg-*` files through SAF.
+- `TermuxBridge` sends `com.termux.RUN_COMMAND` to `RunCommandService` and receives stdout, stderr,
+  the exit code and Termux setup errors through a `PendingIntent` (`TermuxResultReceiver` +
+  `TerminalResultFormat`). The app checks the Termux permission before starting a command.
 - `CodingAgent`/`CodingProtocol` implement a bounded 6-command `[[RUN]]` loop against the configured
   OpenAI-compatible endpoint (`RemoteChatClient.complete`).
-- Tools → Coding terminal card: mode chips, folder picker, Open Termux and Test.
-- `/code task` slash chip in Chat; Ask confirmation dialog; Stop cancels the coding job.
+- `LocalCodingAgent` runs the same bounded loop on the selected on-device LiteRT-LM model. It loads
+  one engine for the task, unloads the warm chat engine first to keep a single model copy in RAM and
+  cancels the native generation when the coding job is stopped.
+- Tools → Coding terminal card: mode chips, folder picker, Open Termux, Test and a Grant permission
+  action, laid out with `FlowRow` so every action stays visible on narrow screens.
+- `/code task` slash chip in Chat; Ask confirmation dialog; Stop cancels the coding job. `/code`
+  setup failures are written to the chat instead of only showing a snackbar.
 - README, privacy policy, manifest permission (`com.termux.permission.RUN_COMMAND`) and package
-  query updated. The unused pending-intent result service was removed in favour of result files.
+  query updated.
 
 ### Acceptance
 - Termux `RUN_COMMAND` permission is declared and can be granted; `allow-external-apps=true` is
@@ -633,6 +639,9 @@ commands without per-command prompts. Off disables the terminal entirely.
   the same agent loop.
 - Commands run only in the selected project; dangerous commands are rejected before Termux starts.
 - 66 JVM tests pass; `lintRelease` has 0 errors; 6 connected tests pass.
+- 2026-12-10 follow-up: 88 JVM tests pass and `lintRelease` has 0 errors / 76 warnings after the
+  PendingIntent bridge, permission preflight and on-device `/code` agent. Device verification of
+  the new bridge and local loop is still pending.
 
 ### 3.3 release artifacts
 - Version `3.3.0` / `versionCode 7`.
@@ -761,6 +770,16 @@ Warm and Unload controls.
 - `testDebugUnitTest`: 82 passed; `lintRelease`: 0 errors / 77 warnings.
 - AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v13-signed.aab`.
 - Localized 3.5.1 release notes: en 277, es 300, fr 337, de 320 characters.
+- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+
+### 3.5.2 release artifacts
+- Version `3.5.2` / `versionCode 14`; local `/code`, reliable Termux results and terminal UI fixes.
+- Signed AAB SHA-256: `657DA06F550C6F73CF9CBB519C2DF4A28AE3F458D0197C6E152568F3549EC126`.
+- Release APK SHA-256: `BDF9A2D9631B482DBB4442A39D454F12BF4A53AFA4C2727B5303DA31EE4CADE4`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="14"`, `versionName="3.5.2"`.
+- `testDebugUnitTest`: 88 passed; `lintRelease`: 0 errors / 76 warnings.
+- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v14-signed.aab`.
+- Localized 3.5.2 release notes: en 470, es 461, fr 476, de 425 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
 ## P15 — Widget consolidation and deterministic targets
@@ -1298,3 +1317,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-08 | 3.5 release | `3.5.0` / `versionCode 12` signed APK/AAB built and verified; 6 connected tests pass; APK + APK-only checksums published |
 | 2026-12-09 | 3.5.1 About links | Added `Donate with PayPal` and `Create models` (LiteRT-LM Forge) buttons to Settings → About; README support/converter links; 82 JVM tests pass |
 | 2026-12-09 | 3.5.1 release | `3.5.1` / `versionCode 13` signed APK/AAB built and verified; APK + APK-only checksums published |
+| 2026-12-10 | Terminal reliability + local `/code` | Termux results via `PendingIntent` and permission preflight; Tools actions wrap and include Grant; `/code` runs on the on-device model with remote fallback; 88 JVM tests, lint 0 errors |

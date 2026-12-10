@@ -187,8 +187,8 @@ Keep the "models are not bundled" requirement in every language.
 
 #### Release notes
 
-Use the localized 3.5.1 "What's new" copy in
-[`../store-assets/release-notes-3.5.1.md`](../store-assets/release-notes-3.5.1.md). Each block is
+Use the localized 3.5.2 "What's new" copy in
+[`../store-assets/release-notes-3.5.2.md`](../store-assets/release-notes-3.5.2.md). Each block is
 under Play's 500-character limit (277-337 characters); paste the matching language when creating the
 release.
 
@@ -242,8 +242,9 @@ For the current code:
   anything. All inference, prompts, chats, documents and embeddings remain on-device by default.
 - Optional features are user-initiated and send data only to destinations **the user configures**:
   - Remote AI sends the prompt and active system prompt to the user's OpenAI-compatible endpoint.
-  - The coding terminal sends the task, agent turns and command output to that same endpoint; the
-    commands themselves execute locally in the user-selected Termux project.
+  - The coding terminal plans commands with the selected on-device model by default; if the user
+    enables remote AI and no local model is selected, the task and command output go to that
+    endpoint. Commands themselves execute locally in the user-selected Termux project.
   - MCP sends tool arguments/results to the user's MCP server.
   - Skill install fetches the registry/skill URL supplied by the user.
   - The LAN preview server serves a user-selected folder, read-only, to the local network while the
