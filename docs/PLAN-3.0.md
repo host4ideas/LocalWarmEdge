@@ -1318,3 +1318,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-09 | 3.5.1 About links | Added `Donate with PayPal` and `Create models` (LiteRT-LM Forge) buttons to Settings → About; README support/converter links; 82 JVM tests pass |
 | 2026-12-09 | 3.5.1 release | `3.5.1` / `versionCode 13` signed APK/AAB built and verified; APK + APK-only checksums published |
 | 2026-12-10 | Terminal reliability + local `/code` | Termux results via `PendingIntent` and permission preflight; Tools actions wrap and include Grant; `/code` runs on the on-device model with remote fallback; 88 JVM tests, lint 0 errors |
+| 2026-12-10 | 3.5.2 release | `3.5.2` / `versionCode 14` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; APK + APK-only checksums published |
