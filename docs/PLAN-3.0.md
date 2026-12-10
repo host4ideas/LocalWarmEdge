@@ -1331,3 +1331,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-10 | Terminal reliability + local `/code` | Termux results via `PendingIntent` and permission preflight; Tools actions wrap and include Grant; `/code` runs on the on-device model with remote fallback; 88 JVM tests, lint 0 errors |
 | 2026-12-10 | 3.5.2 release | `3.5.2` / `versionCode 14` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; APK + APK-only checksums published |
 | 2026-12-10 | Chat scrolling + IME | Chat opens at the newest message; streaming follows the bottom, pauses on scroll-up and resumes on send; bottom nav hides and the IME inset gap is removed |
+| 2026-12-10 | 3.5.3 release | `3.5.3` / `versionCode 15` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; APK + APK-only checksums published |
