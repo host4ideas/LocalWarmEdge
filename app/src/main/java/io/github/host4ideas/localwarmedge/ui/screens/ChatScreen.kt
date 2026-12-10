@@ -39,6 +39,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,6 +97,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -105,6 +107,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -216,18 +219,62 @@ fun ChatScreen(
     }
 
     val itemCount = messages.size + if (streaming != null) 1 else 0
-    LaunchedEffect(messages.size) {
-        if (itemCount > 0) listState.animateScrollToItem((itemCount - 1).coerceAtLeast(0))
+    val density = LocalDensity.current
+    val atBottomThreshold = with(density) { 32.dp.toPx() }
+    var followBottom by remember { mutableStateOf(true) }
+
+    // Track whether the newest content is visible. If the user scrolls up to read, stop
+    // following the stream until they return to the bottom.
+    fun isAtBottom(): Boolean {
+        val info = listState.layoutInfo
+        val last = info.visibleItemsInfo.lastOrNull() ?: return true
+        return last.index == info.totalItemsCount - 1 &&
+            last.offset + last.size <= info.viewportEndOffset + atBottomThreshold
     }
-    LaunchedEffect(streaming?.text?.length) {
-        if (streaming != null && itemCount > 0) {
-            listState.scrollToItem((itemCount - 1).coerceAtLeast(0))
+    var userDragging by remember { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is DragInteraction.Start -> userDragging = true
+                is DragInteraction.Stop, is DragInteraction.Cancel -> userDragging = false
+            }
         }
+    }
+    LaunchedEffect(listState, atBottomThreshold) {
+        snapshotFlow { listState.isScrollInProgress to listState.lastScrolledBackward }
+            .collect { (scrolling, backward) ->
+                if (!scrolling) {
+                    followBottom = isAtBottom()
+                } else if (userDragging && backward) {
+                    followBottom = false
+                }
+            }
+    }
+
+    // Opening a chat or switching profiles starts at the newest message.
+    LaunchedEffect(activeProfile?.id, messages.firstOrNull()?.id) {
+        if (messages.isNotEmpty()) {
+            listState.scrollToItem(messages.lastIndex, Int.MAX_VALUE)
+            followBottom = true
+        }
+    }
+
+    // New messages and generated tokens stick to the bottom, but only while following.
+    LaunchedEffect(itemCount, messages.lastOrNull()?.id, streaming?.text?.length) {
+        if (itemCount > 0 && followBottom) {
+            listState.scrollToItem((itemCount - 1).coerceAtLeast(0), Int.MAX_VALUE)
+        }
+    }
+
+    // Sending a new prompt always resumes following, even if the user had scrolled up.
+    LaunchedEffect(streaming?.requestId) {
+        if (streaming != null) followBottom = true
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .testTag("chat_screen"),
     ) {
         ProfileSwitcher(
@@ -891,7 +938,6 @@ private fun ChatInputBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
                 .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
             if (pendingImage != null) {
