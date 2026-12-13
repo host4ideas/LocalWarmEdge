@@ -54,8 +54,8 @@ android {
         applicationId = "ai.host4ideas.localwarmedge"
         minSdk = 26
         targetSdk = 36
-        versionCode = 15
-        versionName = "3.5.3"
+        versionCode = 16
+        versionName = "3.5.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // LiteRT-LM 0.18.x ships native libraries for 64-bit targets only.
@@ -135,6 +135,10 @@ ksp {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
+    // The app is Compose-only, but play-services-basement (pulled in by
+    // LiteRT-LM's Play AI Delivery dependency) pins fragment 1.1.0, which Play
+    // reports as an outdated SDK. Resolve it to the current stable release.
+    implementation(libs.androidx.fragment)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 

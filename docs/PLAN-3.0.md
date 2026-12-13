@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.5.3 / versionCode 15** (chat scrolling and keyboard spacing fixes).
+> Current target: **3.5.4 / versionCode 16** (AndroidX dependency refresh that clears the Play SDK warning).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -793,6 +793,19 @@ Warm and Unload controls.
 - Localized 3.5.3 release notes: en 396, es 410, fr 415, de 394 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
+### 3.5.4 release artifacts
+- Version `3.5.4` / `versionCode 16`; pins `androidx.fragment:fragment` 1.9.1 (from the stale
+  transitive 1.1.0) and lifecycle 2.10.0, clearing the Play "outdated SDK" warning for `fragment`.
+  No functional changes; chat, models, widgets and `/code` behave as in 3.5.3.
+- Signed AAB SHA-256: `F0950BC0A5A03CF2F53E9C0500FF278C286C78215F2107BF60C7D48D5FB4C4A9`.
+- Release APK SHA-256: `318F61704F75B76EE52ADC7592D6A8DF9DF952C202EFAC65A89712653F639C0C`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="16"`, `versionName="3.5.4"`;
+  `bundletool validate`: passed.
+- `testDebugUnitTest`: 88 passed; `lintRelease`: 0 errors / 76 warnings.
+- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v16-signed.aab`.
+- Localized 3.5.4 release notes: en 272, es 335, fr 340, de 315 characters.
+- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+
 ## P15 — Widget consolidation and deterministic targets
 
 **Status:** DONE — 2026-12-08
@@ -1332,3 +1345,5 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-10 | 3.5.2 release | `3.5.2` / `versionCode 14` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; APK + APK-only checksums published |
 | 2026-12-10 | Chat scrolling + IME | Chat opens at the newest message; streaming follows the bottom, pauses on scroll-up and resumes on send; bottom nav hides and the IME inset gap is removed |
 | 2026-12-10 | 3.5.3 release | `3.5.3` / `versionCode 15` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; APK + APK-only checksums published |
+| 2026-12-13 | Play SDK warning | `androidx.fragment:fragment` 1.1.0 reported outdated; pinned 1.9.1 and lifecycle 2.10.0; AAB dependency metadata now records fragment 1.9.1 |
+| 2026-12-13 | 3.5.4 build | `3.5.4` / `versionCode 16` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; AAB ready for Play upload |

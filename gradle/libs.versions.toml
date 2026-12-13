@@ -5,7 +5,9 @@ ksp = "2.3.12"
 
 coreKtx = "1.16.0"
 activityCompose = "1.10.1"
-lifecycle = "2.9.4"
+# fragment 1.9.1 requires lifecycle 2.10.0; keep the lifecycle artifacts aligned.
+lifecycle = "2.10.0"
+fragment = "1.9.1"
 composeBom = "2026.06.01"
 glance = "1.2.0"
 room = "2.8.5"
@@ -27,6 +29,7 @@ espresso = "3.6.1"
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
