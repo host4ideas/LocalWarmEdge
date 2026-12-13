@@ -804,7 +804,8 @@ Warm and Unload controls.
 - `testDebugUnitTest`: 88 passed; `lintRelease`: 0 errors / 76 warnings.
 - AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v16-signed.aab`.
 - Localized 3.5.4 release notes: en 272, es 335, fr 340, de 315 characters.
-- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+- GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.5.4> with APK and
+  APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256.
 
 ## P15 — Widget consolidation and deterministic targets
 
@@ -1347,3 +1348,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-10 | 3.5.3 release | `3.5.3` / `versionCode 15` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; APK + APK-only checksums published |
 | 2026-12-13 | Play SDK warning | `androidx.fragment:fragment` 1.1.0 reported outdated; pinned 1.9.1 and lifecycle 2.10.0; AAB dependency metadata now records fragment 1.9.1 |
 | 2026-12-13 | 3.5.4 build | `3.5.4` / `versionCode 16` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; AAB ready for Play upload |
+| 2026-12-13 | 3.5.4 release | Git tag `v3.5.4` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.5.4 AAB awaits Play upload |
