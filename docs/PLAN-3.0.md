@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.6.0 / versionCode 17** (code-mode harness, quick-start task chips, optional Shizuku guidance and step-by-step Termux setup).
+> Current target: **3.6.1 / versionCode 18** (Apache-2.0 license, edge-to-edge Play fix, code-mode harness, quick-start chips, optional Shizuku guidance and step-by-step Termux setup).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -826,6 +826,24 @@ Warm and Unload controls.
   APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256
   (`sha256:0491c7eaac3e5c500e85f6424a43d6022fab9096978d68f727266b216ee96d96`).
 
+### 3.6.1 release artifacts
+
+- Version `3.6.1` / `versionCode 18`; Apache-2.0 license with NOTICE attribution, R8 keep rule for
+  Play's edge-to-edge DEX scan, plus 3.6.0 code-mode harness, quick-start chips, optional Shizuku
+  guidance and Termux setup flow.
+- Signed AAB SHA-256: `C008F60BFD008C3A30ECCF68B8E3381EBE6EFAF250107C77412AACD15D3A35E1`.
+- Release APK SHA-256: `984A9A3A521E2F004951454607C710C52E3D6BBC07E8BA8DA9074511A1B42549`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="18"`, `versionName="3.6.1"`;
+  `bundletool validate`: passed. `apksigner`: verified with v2 scheme, upload certificate SHA-1
+  `9D:B4:61:65:6F:2B:38:59:A2:84:5B:58:0C:84:56:84:75:E0:00:A6`. Release mapping keeps
+  `androidx.activity.EdgeToEdge`, `ComponentActivity` and `SystemBarStyle` names for Play's
+  edge-to-edge scan.
+- `testDebugUnitTest`: 96 passed; `lintRelease`: 0 errors / 76 warnings.
+- AAB copied to `AndroidKeys/localwarmedge-v18-signed.aab`.
+- Localized 3.6.1 release notes: XML-tag blocks in order en-US 374, de-DE 406, es-ES 423, fr-FR 434
+  characters (all under 500).
+- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+
 ## P15 — Widget consolidation and deterministic targets
 
 **Status:** DONE — 2026-12-08
@@ -1443,3 +1461,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-14 | License attribution | Added AGPL-3.0-only §7(b) attribution additional term (`NOTICE`, `LICENSE-CHANGE.md`, README): preserve/display “LocalWarmEdge by host4ideas — https://github.com/host4ideas/LocalWarmEdge” in source headers, docs and About/Credits; updated all source headers, website footer, Settings About, and corrected leftover Apache-2.0 headers in `.gitignore`/website CSS/JS |
 | 2026-12-14 | License → Apache-2.0 | Relicensed current tree and future releases to Apache-2.0; replaced `LICENSE` with official Apache-2.0 text, rewrote `NOTICE` attribution, updated all source headers/build files/website/app About/README/PLAY_STORE/store listing/feature graphic/THIRD_PARTY_NOTICES, documented license history in `LICENSE-CHANGE.md`; releases ≤3.6.0 keep prior terms |
 | 2026-12-14 | Edge-to-edge Play warning | Investigated 3.6.0 Play Console warnings: mapped obfuscated locations to `androidx.activity.EdgeToEdge*`; added R8 keep rule for `androidx.activity.EdgeToEdge.enable*` + keepnames for `ComponentActivity`/`SystemBarStyle` so Play's DEX scan finds the `enableEdgeToEdge()` call site (confirmed in rebuilt release DEX). Deprecated-API warning is androidx.activity's internal fallback code (`setStatusBarColor`/`setNavigationBarColor`/`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`) and cannot be removed while using `enableEdgeToEdge()`; documented in `proguard-rules.pro`. MainActivity/QuickOverlayActivity already call `enableEdgeToEdge()` and Scaffold/insets handle system bars, IME and cutouts. |
+| 2026-12-14 | 3.6.1 build | `3.6.1` / `versionCode 18` signed APK/AAB built and verified (Apache-2.0, edge-to-edge R8 keep rule, 3.6.0 features); 96 JVM tests; lint 0 errors / 76 warnings; XML release notes 374-434 chars; AAB copied to `AndroidKeys/localwarmedge-v18-signed.aab` |
