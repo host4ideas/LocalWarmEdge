@@ -842,7 +842,9 @@ Warm and Unload controls.
 - AAB copied to `AndroidKeys/localwarmedge-v18-signed.aab`.
 - Localized 3.6.1 release notes: XML-tag blocks in order en-US 374, de-DE 406, es-ES 423, fr-FR 434
   characters (all under 500).
-- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+- GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.6.1> with APK and
+  APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256
+  (`sha256:984a9a3a521e2f004951454607c710c52e3d6bbc07e8ba8da9074511a1b42549`).
 
 ## P15 — Widget consolidation and deterministic targets
 
@@ -1462,3 +1464,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-14 | License → Apache-2.0 | Relicensed current tree and future releases to Apache-2.0; replaced `LICENSE` with official Apache-2.0 text, rewrote `NOTICE` attribution, updated all source headers/build files/website/app About/README/PLAY_STORE/store listing/feature graphic/THIRD_PARTY_NOTICES, documented license history in `LICENSE-CHANGE.md`; releases ≤3.6.0 keep prior terms |
 | 2026-12-14 | Edge-to-edge Play warning | Investigated 3.6.0 Play Console warnings: mapped obfuscated locations to `androidx.activity.EdgeToEdge*`; added R8 keep rule for `androidx.activity.EdgeToEdge.enable*` + keepnames for `ComponentActivity`/`SystemBarStyle` so Play's DEX scan finds the `enableEdgeToEdge()` call site (confirmed in rebuilt release DEX). Deprecated-API warning is androidx.activity's internal fallback code (`setStatusBarColor`/`setNavigationBarColor`/`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`) and cannot be removed while using `enableEdgeToEdge()`; documented in `proguard-rules.pro`. MainActivity/QuickOverlayActivity already call `enableEdgeToEdge()` and Scaffold/insets handle system bars, IME and cutouts. |
 | 2026-12-14 | 3.6.1 build | `3.6.1` / `versionCode 18` signed APK/AAB built and verified (Apache-2.0, edge-to-edge R8 keep rule, 3.6.0 features); 96 JVM tests; lint 0 errors / 76 warnings; XML release notes 374-434 chars; AAB copied to `AndroidKeys/localwarmedge-v18-signed.aab` |
+| 2026-12-14 | 3.6.1 release | Git tag `v3.6.1` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.1 AAB awaits Play upload |
