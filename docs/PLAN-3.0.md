@@ -862,7 +862,9 @@ Warm and Unload controls.
 - AAB copied to `AndroidKeys/localwarmedge-v19-signed.aab`.
 - Localized 3.6.2 release notes: XML-tag blocks in order en-US 423, de-DE 428, es-ES 453, fr-FR 475
   characters (all under 500).
-- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+- GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.6.2> with APK and
+  APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256
+  (`sha256:49ff150a23dcf4f858ede181518361612f1caa430c33cca8af0a43799719d966`).
 
 ## P15 — Widget consolidation and deterministic targets
 
@@ -1485,3 +1487,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-14 | 3.6.1 release | Git tag `v3.6.1` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.1 AAB awaits Play upload |
 | 2026-12-14 | Shizuku/rish integration | Fixed non-working Shizuku guidance: documented exact rish setup from Shizuku's "Use Shizuku in terminal apps" export (`rish` + `rish_shizuku.dex`, replace `PKG` with `com.termux`, copy to `$PREFIX/bin`, chmod 700/400, authorize Termux, expect `uid=2000(shell)`); added `CodeHarness.rishSetupCommand()`, `rishSetupSteps()`, `RISH_TEST_COMMAND`, `rishTestVerdict()`, Tools Shizuku setup note with Copy button and Test rish button, updated prompts/skill v3/docs; 98 JVM tests |
 | 2026-12-14 | 3.6.2 build | `3.6.2` / `versionCode 19` signed APK/AAB built and verified (Shizuku/rish setup + Test rish, Apache-2.0, edge-to-edge keep rule, 3.6.0 features); 98 JVM tests; lint 0 errors / 76 warnings; XML release notes 423-475 chars; AAB copied to `AndroidKeys/localwarmedge-v19-signed.aab` |
+| 2026-12-14 | 3.6.2 release | Git tag `v3.6.2` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.2 AAB awaits Play upload |
