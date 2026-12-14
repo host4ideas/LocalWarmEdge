@@ -822,7 +822,9 @@ Warm and Unload controls.
 - AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v17-signed.aab`.
 - Localized 3.6.0 release notes: XML-tag blocks in order en-US 472, de-DE 488, es-ES 475, fr-FR 487
   characters (all under 500).
-- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+- GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.6.0> with APK and
+  APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256
+  (`sha256:0491c7eaac3e5c500e85f6424a43d6022fab9096978d68f727266b216ee96d96`).
 
 ## P15 — Widget consolidation and deterministic targets
 
@@ -1437,3 +1439,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-14 | P18 follow-up 2 | Termux setup docs/notes updated (latest release, Allow restricted settings, LocalWarmEdge App permissions path, `allow-external-apps=true` + `termux-reload-settings` + `termux-setup-storage`); Error Code 2 mapped to actionable hint and last Test result shown in Tools; bundled skill v2; 96 JVM tests pass |
 | 2026-12-14 | P18 follow-up 3 | Added visible copyable “Termux fix for Error Code 2 (allow-external-apps)” note in Tools → Coding terminal with the working `mkdir … allow-external-apps=true …` command and Copy button; docs updated |
 | 2026-12-14 | 3.6.0 build | `3.6.0` / `versionCode 17` signed APK/AAB built and verified; 96 JVM tests; lint 0 errors / 76 warnings; XML release notes 472-488 chars; AAB copied to `AndroidKeys/localwarmedge-v17-signed.aab` |
+| 2026-12-14 | 3.6.0 release | Git tag `v3.6.0` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.0 AAB awaits Play upload |
