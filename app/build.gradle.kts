@@ -101,6 +101,7 @@ android {
 
     buildFeatures {
         compose = true
+        aidl = true
     }
 
     lint {
@@ -169,6 +170,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.google.litertlm.android)
     implementation(libs.tom.roush.pdfbox.android)
+    // Optional Shizuku integration: LocalWarmEdge can run ADB-level commands directly as the
+    // shell user once the user authorizes it in Shizuku (same model as Canta).
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

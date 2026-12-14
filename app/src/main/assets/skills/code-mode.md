@@ -2,7 +2,7 @@
 id: code-mode
 name: Android code mode
 description: Plan small Android projects with Termux and know when to suggest Shizuku.
-version: 3
+version: 4
 ---
 
 # Android code mode
@@ -58,19 +58,30 @@ Test again. Never tell the user to use su/sudo for setup.
 - For those advanced tasks, suggest Shizuku and share its official link: https://shizuku.rikka.app/
 - Shizuku is optional and user-managed. It provides ADB-level access (shell user, UID 2000), not
   root. LocalWarmEdge never installs or starts Shizuku for the user.
-- Shizuku's shell integration needs a one-time rish setup in Termux:
-  1. Install Shizuku and start its service (wireless debugging on Android 11+, ADB from a PC, or root).
+- Direct Shizuku (recommended): LocalWarmEdge integrates with Shizuku like Canta. After the user
+  installs Shizuku, starts its service, opens Tools -> Shizuku -> "Grant Shizuku access" and
+  approves LocalWarmEdge in Shizuku (Authorized apps / App management), `/code` can run:
+  `[[SHIZUKU]] <command>` directly as the ADB shell user (UID 2000, or root if Shizuku runs as root).
+  Do not emit `[[SHIZUKU]]` until the user has authorized LocalWarmEdge.
+- Optional Termux rish fallback:
+  1. Disable battery optimization ("No restrictions") for both Shizuku and Termux, especially on
+     Xiaomi/HyperOS/MIUI; otherwise binder calls time out.
   2. In Shizuku open "Use Shizuku in terminal apps" -> Export files -> choose Download. This creates
      `rish` and `rish_shizuku.dex`.
-  3. In Termux paste the Copy rish setup command from Tools -> Shizuku:
-     `cp "$HOME/storage/shared/Download/rish" "$HOME/storage/shared/Download/rish_shizuku.dex" "$PREFIX/bin/" && sed -i 's/PKG/com.termux/g' "$PREFIX/bin/rish" && chmod 700 "$PREFIX/bin/rish" && chmod 400 "$PREFIX/bin/rish_shizuku.dex" && hash -r && rish -c 'id'`
+  3. In Termux paste the Copy rish setup command from Tools -> Shizuku. It removes old read-only
+     files first (otherwise `cp` fails with Permission denied), copies both to `$PREFIX/bin`,
+     replaces `PKG` with `com.termux`, adds the `MANAGER_APPLICATION_ID` fallback, sets
+     `chmod 700 rish` and `chmod 400 rish_shizuku.dex`, then runs `rish -c 'id'`.
   4. Approve Shizuku's permission prompt for Termux (Allow all the time). Success prints
-     `uid=2000(shell)`.
-  5. Tap Test rish in Tools -> Coding terminal.
-- rish troubleshooting: `rish` must be in PATH; both files must stay in the same folder;
-  `rish_shizuku.dex` must be read-only (`chmod 400`) on Android 14+; `PKG` must be replaced with
-  `com.termux` (or export `RISH_APPLICATION_ID=com.termux`); Shizuku service must be running;
-  authorize Termux in Shizuku. rish starts in `/` with `/system/bin/sh`, so use absolute paths.
+     `uid=2000(shell)`. Tap Test rish in Tools.
+- rish troubleshooting: `Permission denied` while copying means an old read-only
+  `rish_shizuku.dex` exists; re-run Copy rish setup (it starts with `rm -f`). `Request timeout`
+  means battery optimization/background restrictions blocked Termux ↔ Shizuku: disable battery
+  optimization for both apps, keep Shizuku running, and for stealth-mode Shizuku set
+  `MANAGER_APPLICATION_ID` to Shizuku's package name (default `moe.shizuku.privileged.api`).
+  `RISH_APPLICATION_ID` errors mean `PKG` was not replaced (re-run Copy rish setup). `rish` must
+  be on PATH, both files must stay together, and rish starts in `/` with `/system/bin/sh` so use
+  absolute paths.
 - Capabilities include installing APKs (`pm install`), granting permissions (`pm grant`), app ops,
   `am` app control, `dumpsys`/`cmd` inspection and `settings put`. Limits: no root, no access to
   other apps' private data or system partitions, and Shizuku must be restarted after reboot on

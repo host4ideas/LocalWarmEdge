@@ -24,6 +24,7 @@ package io.github.host4ideas.localwarmedge.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -64,13 +65,79 @@ class CodeHarnessTest {
     @Test
     fun rishSetupCommandCopiesEditsPermissionsAndTests() {
         val command = CodeHarness.rishSetupCommand()
+        assertTrue(command.startsWith("rm -f "))
         assertTrue(command.contains("\$HOME/storage/shared/Download/rish"))
         assertTrue(command.contains("rish_shizuku.dex"))
         assertTrue(command.contains("\$PREFIX/bin/"))
         assertTrue(command.contains("sed -i 's/PKG/com.termux/g'"))
+        assertTrue(command.contains("MANAGER_APPLICATION_ID"))
         assertTrue(command.contains("chmod 700"))
         assertTrue(command.contains("chmod 400"))
         assertTrue(command.contains("rish -c 'id'"))
+    }
+
+    @Test
+    fun promptOffersDirectShizukuMarkerOnlyWhenAuthorized() {
+        val authorized = CodeHarness.systemPrompt(
+            CodeHarnessContext(
+                project,
+                shizukuInstalled = true,
+                shizukuAuthorized = true,
+            ),
+        )
+        assertTrue(authorized.contains(CodingProtocol.SHIZUKU_MARKER))
+        assertTrue(authorized.contains("AUTHORIZED for LocalWarmEdge"))
+        assertTrue(authorized.contains("Shizuku OK") || authorized.contains("AUTHORIZED"))
+
+        val unauthorized = CodeHarness.systemPrompt(
+            CodeHarnessContext(project, shizukuInstalled = true),
+        )
+        assertTrue(unauthorized.contains("NOT authorized"))
+        assertTrue(unauthorized.contains("Grant Shizuku access"))
+        assertFalse(unauthorized.contains("Shizuku is installed, running and AUTHORIZED"))
+
+        val localAuthorized = CodeHarness.systemPrompt(
+            CodeHarnessContext(
+                project,
+                localModel = true,
+                shizukuInstalled = true,
+                shizukuAuthorized = true,
+            ),
+        )
+        assertTrue(localAuthorized.contains(CodingProtocol.SHIZUKU_MARKER))
+    }
+
+    @Test
+    fun parsesShizukuMarkerAndDirectVerdict() {
+        assertEquals(
+            "pm list packages | head",
+            CodingProtocol.parseShizukuCommand("[[SHIZUKU]] pm list packages | head"),
+        )
+        assertNull(CodingProtocol.parseShizukuCommand("[[RUN]] ls"))
+        assertEquals("ls", CodingProtocol.parseCommand("[[RUN]] ls"))
+        val ok = CodeHarness.shizukuTestVerdict(
+            TerminalRunResult(exitCode = 0, output = "uid=2000(shell) gid=2000(shell)"),
+        )
+        assertTrue(ok.startsWith("Shizuku OK:"))
+        assertTrue(ok.contains("uid=2000"))
+        val failed = CodeHarness.shizukuTestVerdict(
+            TerminalRunResult(error = "Shizuku is not authorized"),
+        )
+        assertTrue(failed.contains("not authorized"))
+    }
+
+    @Test
+    fun rishTimeoutVerdictMentionsBatteryOptimizationAndManagerPackage() {
+        val verdict = CodeHarness.rishTestVerdict(
+            TerminalRunResult(
+                exitCode = 1,
+                output = "Request timeout. If you are using stealth mode, MANAGER_APPLICATION_ID " +
+                    "may not be correct. Please disable all battery optimization features.",
+            ),
+        )
+        assertTrue(verdict.contains("battery optimization"))
+        assertTrue(verdict.contains("MANAGER_APPLICATION_ID"))
+        assertTrue(verdict.contains("stealth"))
     }
 
     @Test

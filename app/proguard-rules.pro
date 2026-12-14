@@ -33,3 +33,10 @@
 -keepnames class androidx.activity.ComponentActivity
 -keepnames class androidx.activity.SystemBarStyle
 
+# Shizuku instantiates this UserService by class name in a separate process and binds it
+# through AIDL. Keep the class, its constructors and all referenced AIDL members.
+-keep class io.github.host4ideas.localwarmedge.core.ShizukuShellService { *; }
+-keep class io.github.host4ideas.localwarmedge.core.IShizukuShellService$Stub { *; }
+-keep class io.github.host4ideas.localwarmedge.core.IShizukuShellService$Stub$Proxy { *; }
+-keep interface io.github.host4ideas.localwarmedge.core.IShizukuShellService { *; }
+

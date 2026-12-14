@@ -97,6 +97,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.host4ideas.localwarmedge.core.CodeHarness
+import io.github.host4ideas.localwarmedge.core.ShizukuState
 import io.github.host4ideas.localwarmedge.core.TerminalMode
 import io.github.host4ideas.localwarmedge.ui.MainViewModel
 import io.github.host4ideas.localwarmedge.ui.components.GradientHero
@@ -127,6 +128,7 @@ fun ExtensionsScreen(
     val termuxSupportsRunCommand by viewModel.termuxSupportsRunCommand.collectAsStateWithLifecycle()
     val termuxPermissionGranted by viewModel.termuxPermissionGranted.collectAsStateWithLifecycle()
     val shizukuInstalled by viewModel.shizukuInstalled.collectAsStateWithLifecycle()
+    val shizukuState by viewModel.shizukuState.collectAsStateWithLifecycle()
     val shizukuTestMessage by viewModel.shizukuTestMessage.collectAsStateWithLifecycle()
     val secondaryModelPath by viewModel.secondaryModelPath.collectAsStateWithLifecycle()
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
@@ -879,11 +881,16 @@ fun ExtensionsScreen(
                     Text("Shizuku (optional)", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
                     InfoChip(
-                        if (shizukuInstalled) "INSTALLED" else "NOT INSTALLED",
-                        color = if (shizukuInstalled) {
-                            WarmGreen
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        when (shizukuState) {
+                            ShizukuState.AUTHORIZED -> "AUTHORIZED"
+                            ShizukuState.NOT_AUTHORIZED -> "NOT AUTHORIZED"
+                            ShizukuState.NOT_RUNNING -> "NOT RUNNING"
+                            ShizukuState.NOT_INSTALLED -> "NOT INSTALLED"
+                        },
+                        color = when (shizukuState) {
+                            ShizukuState.AUTHORIZED -> WarmGreen
+                            ShizukuState.NOT_AUTHORIZED -> MaterialTheme.colorScheme.secondary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         },
                     )
                 }
@@ -891,7 +898,8 @@ fun ExtensionsScreen(
                 Text(
                     "Advanced Android commands that Termux cannot run (install APKs, grant " +
                         "permissions, am, settings, cmd or a privileged shell) need ADB-level " +
-                        "access. The coding agent suggests Shizuku for those tasks.",
+                        "access. LocalWarmEdge can run them directly through Shizuku after you " +
+                        "authorize it in Shizuku (like Canta), or through rish inside Termux.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -911,7 +919,30 @@ fun ExtensionsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "rish setup (one-time):",
+                    "Direct Shizuku (recommended):",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "1. Install Shizuku and start its service. 2. Tap Grant Shizuku access here " +
+                        "and approve LocalWarmEdge in Shizuku (Authorized apps / App management). " +
+                        "3. Tap Test Shizuku; /code can then run [[SHIZUKU]] <command> directly as " +
+                        "the ADB shell user (UID 2000) without Termux rish.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (shizukuState == ShizukuState.NOT_RUNNING) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Shizuku is installed but its service is not running. Open Shizuku and " +
+                            "start it with wireless debugging (or ADB/root), then tap Grant Shizuku access.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Termux rish fallback (one-time):",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -971,7 +1002,11 @@ fun ExtensionsScreen(
                     Text(
                         message,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (message.startsWith("Shizuku rish OK")) {
+                        color = if (
+                            message.startsWith("Shizuku rish OK") ||
+                            message.startsWith("Shizuku OK") ||
+                            message.contains("authorized for LocalWarmEdge")
+                        ) {
                             WarmGreen
                         } else {
                             MaterialTheme.colorScheme.error
@@ -989,6 +1024,22 @@ fun ExtensionsScreen(
                         modifier = Modifier.testTag("shizuku_button"),
                     ) {
                         Text(if (shizukuInstalled) "Open Shizuku" else "Get Shizuku")
+                    }
+                    if (shizukuState == ShizukuState.NOT_AUTHORIZED) {
+                        Button(
+                            onClick = viewModel::requestShizukuAccess,
+                            modifier = Modifier.testTag("shizuku_grant_button"),
+                        ) {
+                            Text("Grant Shizuku access")
+                        }
+                    }
+                    if (shizukuState == ShizukuState.AUTHORIZED) {
+                        OutlinedButton(
+                            onClick = viewModel::testShizukuDirect,
+                            modifier = Modifier.testTag("shizuku_direct_test_button"),
+                        ) {
+                            Text("Test Shizuku")
+                        }
                     }
                     OutlinedButton(
                         onClick = viewModel::testShizukuRish,

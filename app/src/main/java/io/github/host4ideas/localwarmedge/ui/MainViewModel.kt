@@ -50,6 +50,7 @@ import io.github.host4ideas.localwarmedge.core.ModelStorage
 import io.github.host4ideas.localwarmedge.core.McpServer
 import io.github.host4ideas.localwarmedge.core.McpTool
 import io.github.host4ideas.localwarmedge.core.RemoteEndpoint
+import io.github.host4ideas.localwarmedge.core.ShizukuState
 import io.github.host4ideas.localwarmedge.core.Skill
 import io.github.host4ideas.localwarmedge.core.SkillParser
 import io.github.host4ideas.localwarmedge.core.TerminalMode
@@ -184,6 +185,9 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     private val _shizukuInstalled = MutableStateFlow(container.shizukuBridge.isInstalled())
     val shizukuInstalled: StateFlow<Boolean> = _shizukuInstalled.asStateFlow()
 
+    private val _shizukuState = MutableStateFlow(container.shizukuBridge.state())
+    val shizukuState: StateFlow<ShizukuState> = _shizukuState.asStateFlow()
+
     private val _shizukuTestMessage = MutableStateFlow<String?>(null)
     val shizukuTestMessage: StateFlow<String?> = _shizukuTestMessage.asStateFlow()
 
@@ -287,6 +291,8 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     init {
         refreshModels()
+        container.shizukuBridge.onStateChanged = { refreshShizuku() }
+        refreshShizuku()
         viewModelScope.launch(Dispatchers.IO) {
             _hasToken.value = container.secureTokenStore.hasToken()
         }
@@ -719,7 +725,13 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         _termuxAvailable.value = container.termuxBridge.isAvailable()
         _termuxSupportsRunCommand.value = container.termuxBridge.supportsRunCommand()
         _termuxPermissionGranted.value = container.termuxBridge.hasRunPermission()
-        _shizukuInstalled.value = container.shizukuBridge.isInstalled()
+        refreshShizuku()
+    }
+
+    fun refreshShizuku() {
+        val state = container.shizukuBridge.state()
+        _shizukuState.value = state
+        _shizukuInstalled.value = state != ShizukuState.NOT_INSTALLED
     }
 
     /**
@@ -777,6 +789,64 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     fun openShizuku() {
         if (!container.shizukuBridge.open()) {
             _uiMessages.tryEmit("Could not open Shizuku. Visit ${CodeHarness.SHIZUKU_URL}")
+        }
+    }
+
+    fun requestShizukuAccess() {
+        refreshShizuku()
+        when (container.shizukuBridge.state()) {
+            ShizukuState.NOT_INSTALLED -> {
+                _uiMessages.tryEmit(
+                    "Shizuku is not installed. Install it from ${CodeHarness.SHIZUKU_URL} first.",
+                )
+                return
+            }
+            ShizukuState.NOT_RUNNING -> {
+                _uiMessages.tryEmit(
+                    "Shizuku is not running. Open Shizuku and start its service first.",
+                )
+                return
+            }
+            else -> Unit
+        }
+        container.shizukuBridge.requestPermission { granted ->
+            refreshShizuku()
+            val message = if (granted) {
+                "Shizuku authorized for LocalWarmEdge. /code can now run [[SHIZUKU]] commands."
+            } else {
+                "Shizuku permission not granted. Approve LocalWarmEdge in Shizuku → Authorized " +
+                    "apps (or Shizuku → App management), then retry."
+            }
+            _shizukuTestMessage.value = message
+            _uiMessages.tryEmit(message)
+        }
+    }
+
+    fun testShizukuDirect() {
+        refreshShizuku()
+        if (!container.shizukuBridge.isAvailable()) {
+            val message = when (container.shizukuBridge.state()) {
+                ShizukuState.NOT_INSTALLED ->
+                    "Shizuku is not installed. Install it from ${CodeHarness.SHIZUKU_URL}."
+                ShizukuState.NOT_RUNNING ->
+                    "Shizuku is not running. Open Shizuku and start its service first."
+                ShizukuState.NOT_AUTHORIZED ->
+                    "Tap Grant Shizuku access and approve LocalWarmEdge in Shizuku first."
+                ShizukuState.AUTHORIZED -> ""
+            }
+            _shizukuTestMessage.value = message
+            _uiMessages.tryEmit(message)
+            return
+        }
+        viewModelScope.launch {
+            _shizukuTestMessage.value = "Testing Shizuku…"
+            _uiMessages.tryEmit("Testing Shizuku…")
+            val result = withContext(Dispatchers.IO) {
+                container.shizukuBridge.run("id", workDir = "/")
+            }
+            val message = CodeHarness.shizukuTestVerdict(result)
+            _shizukuTestMessage.value = message
+            _uiMessages.tryEmit(message)
         }
     }
 
@@ -1003,6 +1073,8 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             context = app,
             terminal = container.termuxBridge,
             shizukuInstalled = container.shizukuBridge.isInstalled(),
+            shizukuAuthorized = container.shizukuBridge.isAvailable(),
+            privileged = container.shizukuBridge,
         ).run(
             modelPath = model.absolutePath,
             backend = profile.backend,
@@ -1023,6 +1095,8 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             remote = container.remoteClient,
             terminal = container.termuxBridge,
             shizukuInstalled = container.shizukuBridge.isInstalled(),
+            shizukuAuthorized = container.shizukuBridge.isAvailable(),
+            privileged = container.shizukuBridge,
         )
         return agent.run(
             endpoint = endpoint,

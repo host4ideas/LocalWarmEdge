@@ -45,46 +45,66 @@ data class CodingResult(
 
 object CodingProtocol {
     const val RUN_MARKER = "[[RUN]]"
+    const val SHIZUKU_MARKER = "[[SHIZUKU]]"
     const val MAX_STEPS = 6
+    const val SHIZUKU_UNAVAILABLE_MESSAGE =
+        "Shizuku is not authorized for LocalWarmEdge. Open Tools -> Coding terminal -> " +
+            "Shizuku (optional), tap Grant Shizuku access and approve LocalWarmEdge in Shizuku " +
+            "(Shizuku must be running), or use Termux with rish setup instead."
 
     /**
      * Full harness prompt for remote endpoints. The protocol, Termux environment, server
      * guidance and optional Shizuku escalation all come from [CodeHarness].
      */
-    fun systemPrompt(project: TerminalProject, shizukuInstalled: Boolean = false): String =
-        CodeHarness.systemPrompt(
-            CodeHarnessContext(
-                project = project,
-                localModel = false,
-                shizukuInstalled = shizukuInstalled,
-            ),
-        )
+    fun systemPrompt(
+        project: TerminalProject,
+        shizukuInstalled: Boolean = false,
+        shizukuAuthorized: Boolean = false,
+    ): String = CodeHarness.systemPrompt(
+        CodeHarnessContext(
+            project = project,
+            localModel = false,
+            shizukuInstalled = shizukuInstalled,
+            shizukuAuthorized = shizukuAuthorized,
+        ),
+    )
 
     /**
      * Compact prompt for the on-device model. Small local models need the protocol first and a
      * shorter environment contract than remote endpoints; [CodeHarness] keeps both in sync.
      */
-    fun localSystemPrompt(project: TerminalProject, shizukuInstalled: Boolean = false): String =
-        CodeHarness.systemPrompt(
-            CodeHarnessContext(
-                project = project,
-                localModel = true,
-                shizukuInstalled = shizukuInstalled,
-            ),
-        )
+    fun localSystemPrompt(
+        project: TerminalProject,
+        shizukuInstalled: Boolean = false,
+        shizukuAuthorized: Boolean = false,
+    ): String = CodeHarness.systemPrompt(
+        CodeHarnessContext(
+            project = project,
+            localModel = true,
+            shizukuInstalled = shizukuInstalled,
+            shizukuAuthorized = shizukuAuthorized,
+        ),
+    )
 
     fun localTaskMessage(task: String, project: TerminalProject): String = buildString {
         appendLine("Task: ${task.trim()}")
         appendLine("Project directory: ${project.path}")
         appendLine()
-        append("Start by inspecting the project. Reply with one $RUN_MARKER line or a final summary.")
+        append(
+            "Start by inspecting the project. Reply with one $RUN_MARKER line (or " +
+                "$SHIZUKU_MARKER for an authorized Shizuku command) or a final summary.",
+        )
     }
 
-    fun parseCommand(text: String): String? {
+    fun parseCommand(text: String): String? = parseMarkedCommand(text, RUN_MARKER)
+
+    fun parseShizukuCommand(text: String): String? = parseMarkedCommand(text, SHIZUKU_MARKER)
+
+    private fun parseMarkedCommand(text: String, marker: String): String? {
         val lines = text.lines().map { it.trim().trimStart('-', '*', '>').trim() }
-        val index = lines.indexOfFirst { it.startsWith(RUN_MARKER, ignoreCase = true) }
+        val index = lines.indexOfFirst { it.startsWith(marker, ignoreCase = true) }
         if (index < 0) return null
-        val inline = lines[index].substring(RUN_MARKER.length).trim()
+        val inline = lines[index].substring(marker.length).trim()
         val command = inline.ifBlank {
             lines.drop(index + 1).firstOrNull { it.isNotBlank() }.orEmpty()
         }
@@ -114,6 +134,8 @@ class CodingAgent(
     private val remote: RemoteChatClient,
     private val terminal: TerminalRunner,
     private val shizukuInstalled: Boolean = false,
+    private val shizukuAuthorized: Boolean = false,
+    private val privileged: PrivilegedRunner? = null,
 ) {
     suspend fun run(
         endpoint: RemoteEndpoint,
@@ -122,7 +144,7 @@ class CodingAgent(
         project: TerminalProject,
         onEvent: (CodingEvent) -> Unit,
     ): CodingResult = withContext(Dispatchers.IO) {
-        val system = CodingProtocol.systemPrompt(project, shizukuInstalled)
+        val system = CodingProtocol.systemPrompt(project, shizukuInstalled, shizukuAuthorized)
         val turns = mutableListOf(
             RemoteTurn(
                 role = "user",
@@ -136,15 +158,28 @@ class CodingAgent(
         val steps = mutableListOf<CodingStep>()
         repeat(CodingProtocol.MAX_STEPS) { round ->
             val reply = remote.complete(endpoint, token, system, turns)
-            val command = CodingProtocol.parseCommand(reply)
-            if (command == null) {
+            val runCommand = CodingProtocol.parseCommand(reply)
+            val shizukuCommand = CodingProtocol.parseShizukuCommand(reply)
+            if (runCommand == null && shizukuCommand == null) {
                 return@withContext CodingResult(
                     finalText = reply.trim().ifBlank { "The agent finished." },
                     steps = steps,
                 )
             }
-            onEvent(CodingEvent.Command(command))
-            val result = terminal.run(project, command)
+            val useShizuku = runCommand == null
+            val rawCommand = runCommand ?: shizukuCommand!!
+            val displayCommand = if (useShizuku) "shizuku: $rawCommand" else rawCommand
+            onEvent(CodingEvent.Command(displayCommand))
+            val result = if (useShizuku) {
+                val runner = privileged
+                if (!shizukuAuthorized || runner == null || !runner.isAvailable()) {
+                    TerminalRunResult(error = CodingProtocol.SHIZUKU_UNAVAILABLE_MESSAGE)
+                } else {
+                    runner.run(rawCommand, workDir = "/")
+                }
+            } else {
+                terminal.run(project, rawCommand)
+            }
             onEvent(
                 CodingEvent.Output(
                     exitCode = result.exitCode,
@@ -153,7 +188,7 @@ class CodingAgent(
                 ),
             )
             steps += CodingStep(
-                command = command,
+                command = displayCommand,
                 exitCode = result.exitCode,
                 output = result.output.take(4_000),
                 error = result.error,

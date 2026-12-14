@@ -68,7 +68,7 @@ Cold starts are for coffee.
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
 | **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
 | **Zero telemetry** | No analytics, crash reporting, ads or account. Network features (downloads, skills, MCP, remote AI, LAN preview) are off by default and user-started. |
-| **Tests** | 98 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, code-mode harness prompts, starter tasks, Shizuku/rish setup and test verdicts, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping/result parsing (including the Error Code 2 hint), RAM limits, widget target routing, warm policy and status text; instrumented Compose/FTS5 E2E tests. |
+| **Tests** | 101 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, code-mode harness prompts, starter tasks, direct Shizuku `[[SHIZUKU]]` protocol and rish setup/test verdicts, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping/result parsing (including the Error Code 2 hint), RAM limits, widget target routing, warm policy and status text; instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -390,34 +390,48 @@ static site, a Python todo list and a tiny background web server. See
 Termux cannot install APKs into Android, grant permissions, or run `pm`, `am`, `settings` or `cmd`
 as the ADB shell user. For those tasks the harness tells the model to suggest
 **[Shizuku](https://shizuku.rikka.app/)** instead of trying `su`/`sudo`. Shizuku is optional and
-user-managed: LocalWarmEdge detects whether it is installed, shows its capabilities and link, and
-never installs, starts or silently drives it.
+user-managed: LocalWarmEdge detects whether it is installed/running/authorized, shows its
+capabilities and link, and never installs, starts or silently drives it.
 
-Shizuku's shell integration is provided by
-[`rish`](https://github.com/RikkaApps/Shizuku-API/tree/master/rish) and needs a one-time setup:
+**Direct Shizuku integration (recommended, like Canta).** LocalWarmEdge declares Shizuku's provider
+and ships a small Shizuku `UserService`, so the coding agent can execute privileged commands
+directly as the ADB shell user without Termux `rish`:
 
 1. Install Shizuku and start its service (wireless debugging on Android 11+, ADB from a PC, or root).
-2. In Shizuku open **Use Shizuku in terminal apps → Export files** and choose **Download**. This
-   creates `rish` and `rish_shizuku.dex`.
+2. In **Tools → Coding terminal → Shizuku (optional)** tap **Grant Shizuku access**.
+3. Approve LocalWarmEdge in Shizuku (**Authorized apps** / **App management**).
+4. Tap **Test Shizuku**; success shows `uid=2000(shell)` (or `uid=0` if Shizuku runs as root).
+5. `/code` can now emit `[[SHIZUKU]] <command>` for `pm install`, `pm grant`, `appops`, `am`,
+   `settings`, `cmd`, `dumpsys` and similar ADB-level commands. `TerminalSafety` still blocks
+   `su`/`sudo`, `pm uninstall`, `reboot`, `mount`, `mkfs`, block-device writes and `rm -rf /`.
+
+**Optional Termux `rish` fallback.** If you want `rish -c '<command>'` inside Termux as well:
+
+1. Disable battery optimization (**No restrictions**) for both Shizuku and Termux — required on
+   Xiaomi/HyperOS/MIUI so Termux ↔ Shizuku binder calls do not time out.
+2. In Shizuku open **Use Shizuku in terminal apps → Export files** and choose **Download** (creates
+   `rish` and `rish_shizuku.dex`).
 3. In **Tools → Coding terminal → Shizuku (optional)** tap **Copy** on the rish setup command and
    paste it into Termux:
 
    ```bash
-   cp "$HOME/storage/shared/Download/rish" "$HOME/storage/shared/Download/rish_shizuku.dex" "$PREFIX/bin/" && sed -i 's/PKG/com.termux/g' "$PREFIX/bin/rish" && chmod 700 "$PREFIX/bin/rish" && chmod 400 "$PREFIX/bin/rish_shizuku.dex" && hash -r && rish -c 'id'
+   rm -f "$PREFIX/bin/rish" "$PREFIX/bin/rish_shizuku.dex" && cp "$HOME/storage/shared/Download/rish" "$HOME/storage/shared/Download/rish_shizuku.dex" "$PREFIX/bin/" && sed -i 's/PKG/com.termux/g' "$PREFIX/bin/rish" && sed -i '1a export MANAGER_APPLICATION_ID="${MANAGER_APPLICATION_ID:-moe.shizuku.privileged.api}"' "$PREFIX/bin/rish" && chmod 700 "$PREFIX/bin/rish" && chmod 400 "$PREFIX/bin/rish_shizuku.dex" && hash -r && rish -c 'id'
    ```
 
-   It copies both files to `$PREFIX/bin`, replaces the `PKG` placeholder with `com.termux`, makes
-   `rish` executable and `rish_shizuku.dex` read-only (required on Android 14+), then tests it.
-4. Approve Shizuku's permission prompt for Termux (choose **Allow all the time**). Success prints
+   The `rm -f` avoids `Permission denied` when an old read-only `rish_shizuku.dex` already exists;
+   the `sed` lines replace `PKG` with `com.termux` and add the `MANAGER_APPLICATION_ID` fallback for
+   stealth-mode Shizuku. `chmod 400` is required for DEX files on Android 14+.
+4. Approve Shizuku's permission prompt for Termux (**Allow all the time**). Success prints
    `uid=2000(shell)`.
 5. Tap **Test rish** in Tools to verify again from the app.
 
-Troubleshooting: `rish` must be on PATH; `rish` and `rish_shizuku.dex` must stay in the same folder;
-`PKG` must be replaced with `com.termux` (or `RISH_APPLICATION_ID=com.termux` must be exported);
-`rish_shizuku.dex` must be read-only; Shizuku's service must be running and Termux authorized in
-Shizuku. `rish` starts in `/` with `/system/bin/sh` and no Termux PATH, so the agent uses absolute
-paths like `/storage/emulated/0/...`. With rish ready, commands such as `rish -c 'id'` or
-`rish -c 'pm install /storage/emulated/0/Download/app.apk'` run with ADB (UID 2000) privileges.
+rish troubleshooting: `Request timeout` / `MANAGER_APPLICATION_ID` means background binder calls were
+blocked or Shizuku is running in stealth mode — disable battery optimization for Termux and Shizuku,
+keep Shizuku running, and set `MANAGER_APPLICATION_ID` to Shizuku's actual package name (default
+`moe.shizuku.privileged.api`). `RISH_APPLICATION_ID` errors mean `PKG` was not replaced; re-run Copy
+rish setup. `Permission denied` on copy means the destination `rish_shizuku.dex` is read-only; the
+updated setup command removes it first. `rish` must be on PATH, both files must stay together, and
+`rish` starts in `/` with `/system/bin/sh` without Termux's PATH, so use absolute paths.
 
 Shizuku adds ADB-level access, not root: install APKs with `pm install`, manage permissions with
 `pm grant`/`appops`, control and inspect apps with `am`/`dumpsys`/`cmd`, and change some settings

@@ -18,6 +18,7 @@ It depends on the following open-source and runtime components. Model weights ar
 | [Kotlin](https://kotlinlang.org) | Language/runtime | Apache-2.0 |
 | Material Symbols / Material Icons | UI icons | Apache-2.0 |
 | [Gson](https://github.com/google/gson) | Transitive dependency of LiteRT-LM | Apache-2.0 |
+| [Shizuku API/provider](https://github.com/RikkaApps/Shizuku-API) (`dev.rikka.shizuku:api`, `provider`) | Optional Shizuku permission and UserService bridge for ADB-level commands | Apache-2.0 |
 | [Tink](https://github.com/google/tink) (`tink-android`, via AndroidX Security Crypto) | Encryption support | Apache-2.0 |
 | [Guava](https://github.com/google/guava) (`guava`, `failureaccess`, `listenablefuture`) | Transitive dependency | Apache-2.0 |
 | [Bouncy Castle](https://www.bouncycastle.org/) (`bcprov`, `bcpkix`, `bcutil` via Tink) | Cryptography provider | Bouncy Castle Licence |

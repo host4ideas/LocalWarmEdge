@@ -51,6 +51,8 @@ class LocalCodingAgent(
     context: Context,
     private val terminal: TerminalRunner,
     private val shizukuInstalled: Boolean = false,
+    private val shizukuAuthorized: Boolean = false,
+    private val privileged: PrivilegedRunner? = null,
 ) {
     private val appContext = context.applicationContext
 
@@ -86,7 +88,11 @@ class LocalCodingAgent(
             newEngine.createConversation(
                 ConversationConfig(
                     systemInstruction = Contents.of(
-                        CodingProtocol.localSystemPrompt(project, shizukuInstalled),
+                        CodingProtocol.localSystemPrompt(
+                            project,
+                            shizukuInstalled,
+                            shizukuAuthorized,
+                        ),
                     ),
                     prefillPrefaceOnInit = false,
                     maxOutputToken = MAX_OUTPUT_TOKENS,
@@ -104,8 +110,9 @@ class LocalCodingAgent(
                 repeat(CodingProtocol.MAX_STEPS) { round ->
                     currentCoroutineContext().ensureActive()
                     var reply = ask(conversation, prompt)
-                    var command = CodingProtocol.parseCommand(reply)
-                    if (command == null && round == 0) {
+                    var runCommand = CodingProtocol.parseCommand(reply)
+                    var shizukuCommand = CodingProtocol.parseShizukuCommand(reply)
+                    if (runCommand == null && shizukuCommand == null && round == 0) {
                         // Small models sometimes answer instead of acting; ask once for a command.
                         reply = ask(
                             conversation,
@@ -113,16 +120,29 @@ class LocalCodingAgent(
                                 "line: ${CodingProtocol.RUN_MARKER} <command>, for example " +
                                 "${CodingProtocol.RUN_MARKER} ls -la",
                         )
-                        command = CodingProtocol.parseCommand(reply)
+                        runCommand = CodingProtocol.parseCommand(reply)
+                        shizukuCommand = CodingProtocol.parseShizukuCommand(reply)
                     }
-                    if (command == null) {
+                    if (runCommand == null && shizukuCommand == null) {
                         return@withContext CodingResult(
                             finalText = reply.ifBlank { "The local model returned no text." },
                             steps = steps,
                         )
                     }
-                    onEvent(CodingEvent.Command(command))
-                    val result = terminal.run(project, command)
+                    val useShizuku = runCommand == null
+                    val rawCommand = runCommand ?: shizukuCommand!!
+                    val displayCommand = if (useShizuku) "shizuku: $rawCommand" else rawCommand
+                    onEvent(CodingEvent.Command(displayCommand))
+                    val result = if (useShizuku) {
+                        val runner = privileged
+                        if (!shizukuAuthorized || runner == null || !runner.isAvailable()) {
+                            TerminalRunResult(error = CodingProtocol.SHIZUKU_UNAVAILABLE_MESSAGE)
+                        } else {
+                            runner.run(rawCommand, workDir = "/")
+                        }
+                    } else {
+                        terminal.run(project, rawCommand)
+                    }
                     onEvent(
                         CodingEvent.Output(
                             exitCode = result.exitCode,
@@ -131,7 +151,7 @@ class LocalCodingAgent(
                         ),
                     )
                     steps += CodingStep(
-                        command = command,
+                        command = displayCommand,
                         exitCode = result.exitCode,
                         output = result.output.take(4_000),
                         error = result.error,
