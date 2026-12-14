@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.5.4 / versionCode 16** (AndroidX dependency refresh that clears the Play SDK warning).
+> Current target: **3.6.0 / versionCode 17** (code-mode harness, quick-start task chips, optional Shizuku guidance and step-by-step Termux setup).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -43,6 +43,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 | P15 | Widget consolidation and deterministic targets | DONE | P14 | Removed 4x4; 4x2 deck and 4x1 Quick AI Bar; resolver tests; overlay no longer mutates active chat on open. |
 | P16 | Collapsible reasoning UI | DONE | P14 | Shared 48 dp ReasoningBlock in chat + QuickOverlay; reasoning hidden by default. |
 | P17 | Warm lifecycle settings and status vocabulary | DONE | P12, P14 | Warm on entry, unload on close, warm on input; manual Unload marker; one Cold/Warming/Warm/Error vocabulary. |
+| P18 | Code-mode harness and optional Shizuku guidance | DONE | P12 | Shared `CodeHarness` prompt/capabilities; Termux + server + Android limits; Shizuku detection, link, capability note, bundled `/code-mode` skill, six quick-start task chips (incl. small bash scripts) and step-by-step Termux setup/troubleshooting (Allow restricted settings, permission path, `allow-external-apps` setup + Error Code 2 hint); 96 JVM tests pass. |
 
 ## 3.0 delivery scope
 
@@ -807,6 +808,22 @@ Warm and Unload controls.
 - GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.5.4> with APK and
   APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256.
 
+### 3.6.0 release artifacts
+
+- Version `3.6.0` / `versionCode 17`; code-mode harness for local and remote `/code` models, six
+  quick-start task chips (including three small bash scripts), optional Shizuku detection/link/
+  capability note, step-by-step Termux setup and copyable Error Code 2 fix note.
+- Signed AAB SHA-256: `43075091DEFA8BE2A78E97BA54E58E7102A3C24792453973BA7D29DA2B2557B8`.
+- Release APK SHA-256: `0491C7EAAC3E5C500E85F6424A43D6022FAB9096978D68F727266B216EE96D96`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="17"`, `versionName="3.6.0"`;
+  `bundletool validate`: passed. `apksigner`: verified with v2 scheme, upload certificate SHA-1
+  `9D:B4:61:65:6F:2B:38:59:A2:84:5B:58:0C:84:56:84:75:E0:00:A6`.
+- `testDebugUnitTest`: 96 passed; `lintRelease`: 0 errors / 76 warnings.
+- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v17-signed.aab`.
+- Localized 3.6.0 release notes: XML-tag blocks in order en-US 472, de-DE 488, es-ES 475, fr-FR 487
+  characters (all under 500).
+- GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
+
 ## P15 — Widget consolidation and deterministic targets
 
 **Status:** DONE — 2026-12-08
@@ -1177,6 +1194,72 @@ Remove `HEATING`, `Warming up…` and `Warm · in RAM` as status labels. Keep ex
 - Historical P8/P14 widget entries stay in this file as shipped history and are marked superseded;
   current docs describe only the two remaining widgets.
 
+## P18 — Code-mode harness and optional Shizuku guidance
+
+**Status:** DONE — 2026-12-14
+
+### Goal
+
+Give AI models in `/code` a shared harness that explains the Termux integration, Android limits,
+web-server workflow and when to suggest optional Shizuku for advanced ADB-level commands, so people
+can build simple projects with AI on Android.
+
+### Work
+
+- Added `core/CodeHarness.kt`: pure-Kotlin framework with `CodeHarnessContext`, `CodeCapability`
+  catalog, `shizukuCapabilities()`, `shizukuLimits()`, `shizukuStatus()` and two prompts — full for
+  remote endpoints, compact for on-device models. The harness teaches the `[[RUN]]` protocol, fresh
+  Termux shells, project/shared-storage paths, `command -v` + `pkg install -y`, non-interactive
+  commands, `TerminalSafety` blocks, detached web servers with `curl` checks, the built-in LAN
+  preview server, and Shizuku escalation with <https://shizuku.rikka.app/>.
+- `CodingProtocol.systemPrompt` / `localSystemPrompt` now delegate to `CodeHarness`;
+  `CodingAgent` and `LocalCodingAgent` receive the detected Shizuku status from `MainViewModel`.
+- Added `core/ShizukuBridge.kt`: detects the Shizuku package (`moe.shizuku.privileged.api`, declared
+  in `<queries>`), opens the app or its official website, and does not embed the Shizuku API or
+  start Shizuku. `AppContainer` wires it; `MainViewModel` exposes `shizukuInstalled` and
+  `openShizuku()`.
+- Tools → Coding terminal card now explains the harness and adds a "Shizuku (optional)" block with
+  detection status, capability bullets, limits and a `Get Shizuku`/`Open Shizuku` button plus the
+  clickable `https://shizuku.rikka.app/` link.
+- Added bundled skill `code-mode` in `assets/skills/code-mode.md` and `docs/skills/code-mode.md`,
+  listed in `docs/skills/index.json`; `ExtensionsStore` now uses a versioned bundled-skill seed so
+  existing installs receive the new skill without overwriting edited ones.
+- Added `docs/CODE-MODE.md`; updated README, website feature card and `CodeHarnessTest`.
+- Follow-up (2026-12-14): added `CodeHarness.starterTasks` (three small bash scripts, static site,
+  Python todo list, tiny web server) and quick-start chips in Chat and Tools → Coding terminal
+  (prefill `/code <prompt>` via `MainScreen` draft state). Added `TermuxBridge.supportsRunCommand()`,
+  `openAppSettings()`, `openInstallPage()`, `grantCommand()` and `termuxSetupCommand()`; the Tools
+  card now distinguishes a missing/Play-Store Termux build from an ungranted permission, refreshes
+  on `ON_RESUME`, offers Get Termux / App settings / Copy grant command / Copy Termux setup, and
+  `MainViewModel` preflights RUN_COMMAND support before `/code`.
+- Follow-up 2 (2026-12-14): documented the full Termux setup in README, `docs/CODE-MODE.md`, the
+  bundled `code-mode` skill (v2, seeded on upgrade) and in-app Tools steps: latest GitHub/F-Droid
+  Termux release → Android Settings → Apps → Termux → Allow restricted settings → Android Settings
+  → Apps → LocalWarmEdge → App permissions → Additional permissions → Run commands in Termux
+  environment → Allow → paste `Copy Termux setup` in Termux (`allow-external-apps=true` replacing
+  old value, `termux-reload-settings`, `termux-setup-storage`). `TerminalResultFormat` now maps
+  Termux's long Error Code 2 / `allow-external-apps` report to a short actionable hint; the Tools
+  card keeps the last Test result visible (`MainViewModel.terminalMessage`).
+
+### Acceptance
+
+- `/code` models receive Termux protocol/limits, server guidance and the Shizuku link/capabilities;
+  local and remote prompts share one source of truth.
+- Shizuku detection/link/capability note appears in Tools → Coding terminal and opens the app or
+  website.
+- Quick-start chips in Chat and Tools prefill `/code` tasks; the bash starters create `hello.sh`,
+  `tidy.sh` and `count.sh` with `chmod +x`, `bash -n` and a sample run.
+- Tools explains why `com.termux.permission.RUN_COMMAND` may be absent (Play Store Termux lacks
+  `RUN_COMMAND`; permission belongs to LocalWarmEdge under Additional/Other permissions) and
+  offers ADB/Shizuku `pm grant` and Termux setup commands.
+- Setup steps include Allow restricted settings, the LocalWarmEdge App permissions path and the
+  `allow-external-apps=true` / `termux-reload-settings` / `termux-setup-storage` command; Error
+  Code 2 surfaces as a short hint and the last Test status stays visible in Tools.
+- Shizuku remains optional and user-managed: no new dependency, no auto-install, no silent root or
+  privileged execution, and `TerminalSafety` still blocks destructive commands.
+- `testDebugUnitTest`: 96 passed, 0 failed (adds `CodeHarnessTest` starter tasks and
+  `TerminalResultFormatTest` Error Code 2 hint).
+
 ## 3.5.0 release plan
 
 Completed 2026-12-08.
@@ -1349,3 +1432,8 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-13 | Play SDK warning | `androidx.fragment:fragment` 1.1.0 reported outdated; pinned 1.9.1 and lifecycle 2.10.0; AAB dependency metadata now records fragment 1.9.1 |
 | 2026-12-13 | 3.5.4 build | `3.5.4` / `versionCode 16` signed APK/AAB built and verified; 88 JVM tests; lint 0 errors; AAB ready for Play upload |
 | 2026-12-13 | 3.5.4 release | Git tag `v3.5.4` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.5.4 AAB awaits Play upload |
+| 2026-12-14 | P18 code-mode harness | Shared `CodeHarness` prompt/capabilities for local + remote `/code`; Termux/server/Android rules; Shizuku detection + link + capability note in Tools; bundled `/code-mode` skill; `docs/CODE-MODE.md`; 94 JVM tests pass |
+| 2026-12-14 | P18 follow-up | Quick-start chips in Chat + Tools with three small bash scripts, static site, Python todo and tiny web server; Termux RUN_COMMAND build detection, permission guidance, copyable ADB/Shizuku `pm grant` and Termux setup commands; 95 JVM tests pass |
+| 2026-12-14 | P18 follow-up 2 | Termux setup docs/notes updated (latest release, Allow restricted settings, LocalWarmEdge App permissions path, `allow-external-apps=true` + `termux-reload-settings` + `termux-setup-storage`); Error Code 2 mapped to actionable hint and last Test result shown in Tools; bundled skill v2; 96 JVM tests pass |
+| 2026-12-14 | P18 follow-up 3 | Added visible copyable “Termux fix for Error Code 2 (allow-external-apps)” note in Tools → Coding terminal with the working `mkdir … allow-external-apps=true …` command and Copy button; docs updated |
+| 2026-12-14 | 3.6.0 build | `3.6.0` / `versionCode 17` signed APK/AAB built and verified; 96 JVM tests; lint 0 errors / 76 warnings; XML release notes 472-488 chars; AAB copied to `AndroidKeys/localwarmedge-v17-signed.aab` |

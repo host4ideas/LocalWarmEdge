@@ -56,9 +56,9 @@ Cold starts are for coffee.
 | **Quick overlay** | Bottom-sheet Compose UI with auto-focus, speech recognition, streaming tokens, reasoning channel, source count, stop and “open full app”. |
 | **Subagents** | `Tools → Allow manual subagents`; `/parallel task one || task two` runs two independent one-shot local models. **Automatic subagents** lets the model choose this path without a slash command. Concurrency is 2 on 6 GB+ devices and 1 on low-RAM devices. |
 | **Model handoff** | `/handoff prompt` runs the selected secondary model. **Automatic model handoff** lets the model choose it for device actions or specialized work. Built-in catalog entry `MobileActions-270M` (gated) can propose JSON device actions; only an allow-list is executable and every action requires confirmation. |
-| **Skills** | Install Markdown/JSON skills or a registry index from any HTTPS URL in **Tools**. Installed skills appear in the chat `/` menu and inject their instructions for one turn. |
+| **Skills** | Install Markdown/JSON skills or a registry index from any HTTPS URL in **Tools**. Installed skills appear in the chat `/` menu and inject their instructions for one turn. Bundled `/device-actions` and `/code-mode` skills are seeded offline. |
 | **Device actions skill** | A bundled `/device-actions` skill turns one request into a confirmation-gated JSON action: open app/URL/settings, share text, flashlight, contact, email, map location or calendar draft. |
-| **Coding agent** | `/code task` runs a bounded multi-step coding agent on the selected on-device model, with an OpenAI-compatible endpoint as fallback. It executes shell commands in a Termux project folder and feeds the output back to the model. Modes: Off, Ask (one approval per task) or Auto. |
+| **Coding agent & code-mode harness** | `/code task` runs a bounded multi-step coding agent on the selected on-device model, with an OpenAI-compatible endpoint as fallback. A shared `CodeHarness` prompt teaches every model the Termux workflow (fresh shells, project folder, package installs, detached servers, Android limits), preview options, and when to suggest optional [Shizuku](https://shizuku.rikka.app/) for ADB-level commands. Quick start chips in Chat and Tools prefill `/code` tasks such as small bash scripts, a static site, Python and a local web server. It executes shell commands in a Termux project folder and feeds the output back to the model. Modes: Off, Ask (one approval per task) or Auto. See [`docs/CODE-MODE.md`](docs/CODE-MODE.md). |
 | **MCP** | Connect MCP servers over HTTPS using the HTTP/SSE transport (loopback HTTP is allowed for development), import tools via `tools/list`, refresh them, and call with `/mcp server tool {"json":"args"}`. stdio is intentionally unsupported on Android. |
 | **Remote AI** | Enable an HTTPS OpenAI-compatible endpoint in **Tools** (loopback/emulator HTTP is allowed for testing), then Send streams from the remote server. The app is a client to the user's server, never a developer proxy. |
 | **LAN preview server** | Serve the sample site or a SAF folder read-only on the local network (default port 8080) while the Tools screen is open; stop closes the socket. |
@@ -68,7 +68,7 @@ Cold starts are for coffee.
 | **Vision** | Attach an image to a multimodal `.litertlm` model through `Content.ImageFile`; per-profile vision toggle. |
 | **Optional gated downloads** | One-tap model library using the same pinned LiteRT-LM bundles as Google AI Edge Gallery, plus direct `.litertlm` URLs from allow-listed Hugging Face HTTPS hosts. Token lives only in EncryptedSharedPreferences / Android Keystore - never in `BuildConfig`, Room, WorkManager inputs or logs. |
 | **Zero telemetry** | No analytics, crash reporting, ads or account. Network features (downloads, skills, MCP, remote AI, LAN preview) are off by default and user-started. |
-| **Tests** | 88 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping/result parsing, RAM limits, widget target routing, warm policy and status text; instrumented Compose/FTS5 E2E tests. |
+| **Tests** | 96 JVM unit tests for chunking, query sanitation, model storage/catalog, Gallery scanning, shared context, skill parsing, device-action validation, code-mode harness prompts, starter tasks and Shizuku guidance, OpenAI SSE parsing, orchestration protocol, terminal safety/path mapping/result parsing (including the Error Code 2 hint), RAM limits, widget target routing, warm policy and status text; instrumented Compose/FTS5 E2E tests. |
 
 ---
 
@@ -149,7 +149,7 @@ LocalWarmEdge/
 │   ├── AppContainer.kt                # manual DI
 │   ├── LocalWarmEdgeApp.kt            # process init, unlock receiver
 │   ├── MainActivity.kt
-│   ├── core/                          # settings, encrypted token, model storage, downloads
+│   ├── core/                          # settings, tokens, models, code harness, Termux/Shizuku bridges
 │   ├── data/db/                       # Room entities, DAOs, FTS5 schema
 │   ├── data/repository/               # chat, profiles, documents
 │   ├── engine/LiteRtEngineManager.kt  # thread-safe Engine/Conversation owner
@@ -292,28 +292,114 @@ to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/uploa
 | `/handoff prompt` | Runs one prompt on the secondary model; JSON device actions are parsed and require confirmation. Needs **Allow model handoffs**. |
 | `/skill <id> prompt` | Injects one installed skill's instructions into the next local prompt. Typing `/` lists installed skills. |
 | `/device-actions request` | Uses the bundled Device actions skill to produce one safe action. The app validates it and asks for confirmation. |
+| `/code-mode task` | Uses the bundled Android code-mode skill in normal chat to plan a Termux/Shizuku workflow without running commands. |
 | `/code task` | Runs the multi-step coding agent in the selected Termux project. Uses the selected on-device model when available, otherwise a remote AI endpoint. Needs terminal mode Ask or Auto. |
 | `/mcp server tool {"key":"value"}` | Calls an imported MCP tool and posts its result in the chat. |
 | `/remote prompt` | Sends one prompt to the configured remote endpoint even if remote mode is off. |
 
 ### Termux coding terminal
 
-1. Install Termux from F-Droid or GitHub.
-2. In Termux, enable external apps:
+#### Configure Termux to run commands (one-time setup)
 
-```text
-allow-external-apps=true
-```
+1. **Download and install the latest Termux release** from
+   [GitHub releases](https://github.com/termux/termux-app/releases) or
+   [F-Droid](https://f-droid.org/packages/com.termux/). Do not use the Google Play Store build: it
+   is outdated and does not provide the `RUN_COMMAND` API LocalWarmEdge needs. Open Termux once.
+2. **Allow restricted settings for Termux** (Android 13+ / sideloaded builds): Android Settings →
+   Apps → Termux → ⋮ (menu) → **Allow restricted settings**. Some OEMs place this in the Termux
+   app-info menu.
+3. **Grant LocalWarmEdge the Termux command permission**: Android Settings → Apps →
+   LocalWarmEdge → **App permissions** (or **Permissions**) → **Additional permissions** →
+   **Run commands in Termux environment** → **Allow**. Some phones call this *Other permissions*.
+   You can also use **Grant permission** or **App settings** in **Tools → Coding terminal**.
+   This permission belongs to LocalWarmEdge, not Termux.
+4. **Enable external apps in Termux**: in **Tools → Coding terminal** tap **Copy Termux setup**
+   and paste the command into Termux once. It runs:
 
-3. Grant LocalWarmEdge the **Run commands in Termux environment** permission in Android Settings.
-4. In **Tools → Coding terminal**, choose **Ask** or **Auto** and select a Termux project folder.
-5. Select an on-device model, then use `/code <task>` in Chat. A remote endpoint is only used when
-   no local model is selected.
+   ```bash
+   mkdir -p ~/.termux && sed -i '/^allow-external-apps[[:space:]]*=/d' ~/.termux/termux.properties 2>/dev/null; echo 'allow-external-apps=true' >> ~/.termux/termux.properties && termux-reload-settings && termux-setup-storage
+   ```
+
+   This sets `allow-external-apps=true` in `~/.termux/termux.properties` (replacing any old value),
+   reloads Termux settings and requests shared-storage access so Termux can open project folders
+   such as `/storage/emulated/0/Documents/Termux_AI`. Approve the storage permission dialog if it
+   appears.
+5. In **Tools → Coding terminal**, tap **Test**. A working setup returns `Terminal OK: ...` with
+   `LWE_TERMUX_OK`. Then choose **Ask** or **Auto**, select a Termux project folder, and use
+   `/code <task>` in Chat. A remote endpoint is only used when no local model is selected.
 
 Ask mode shows one approval per task; Auto mode runs the agent's commands in the selected project
 without further prompts. Root, partition and destructive system commands remain blocked. The warm
 chat model is unloaded while the local coding agent works, so only one model copy is in RAM. Termux
 returns stdout, stderr, the exit code and setup errors through the `RUN_COMMAND` PendingIntent.
+
+#### Troubleshooting Termux setup
+
+**`RunCommandService requires allow-external-apps property to be set to true in
+~/.termux/termux.properties` / Error Code 2** — the Termux side is not configured yet. In Termux run
+the **Copy Termux setup** command from step 4 above, then tap **Test** again. The same command is
+shown as a visible copyable **“Termux fix for Error Code 2 (allow-external-apps)”** note in
+**Tools → Coding terminal**. If it still fails, restart Termux (close its sessions or force-stop
+it), open Termux once, and tap **Test** again. LocalWarmEdge maps this Termux error to a short
+actionable hint instead of the long diagnostic report, and shows the last Test result in
+**Tools → Coding terminal**.
+
+**The "Run commands in Termux environment" permission does not exist in Android Settings:**
+
+- Use the right Termux build: the Play Store Termux is unmaintained and lacks the `RUN_COMMAND`
+  permission/service. Install the latest GitHub or F-Droid release.
+- Look under **LocalWarmEdge**, not Termux: Settings → Apps → LocalWarmEdge → App permissions →
+  Additional permissions (or *Other permissions*). Allow restricted settings for Termux first if
+  Android hides or blocks the grant.
+- If Termux was installed after LocalWarmEdge, Android may not register the permission until you
+  reinstall/update LocalWarmEdge or reboot the phone.
+- Use **Tools → Coding terminal → Grant permission** (system dialog) or **App settings** (opens
+  LocalWarmEdge's app details).
+- Grant it directly with ADB or Shizuku:
+  `pm grant ai.host4ideas.localwarmedge com.termux.permission.RUN_COMMAND` — from a PC as
+  `adb shell pm grant ...`, or on-device in Termux through Shizuku as `rish -c 'pm grant ...'`. The
+  exact command for the installed build (including `.debug`) is shown with a **Copy** button in
+  Tools → Coding terminal.
+
+**Test still fails or the project folder is not accessible** — run `termux-setup-storage` in
+Termux (included in the setup command) and approve the storage permission, then reselect a folder
+on primary storage such as `Documents/Termux_AI`.
+
+#### Code-mode harness
+
+Both the on-device and remote coding agents get their instructions from `CodeHarness`, a shared
+framework prompt built for Android. It tells the model to:
+
+- use one `[[RUN]] <command>` line per reply in the selected project folder, with a fresh Termux
+  bash shell for every command, a 6-command limit and a short timeout;
+- check tools first (`command -v`), install missing Termux packages with `pkg install -y <name>`,
+  use non-interactive commands and stay inside the project folder;
+- start web servers detached (`nohup ... &`), verify them with `curl`, use high ports, and prefer
+  the built-in read-only LAN preview server (**Tools → Local web server**) for static sites;
+- respect the `TerminalSafety` block list (`sudo`/`su`, `pm uninstall`, block-device writes,
+  `mkfs`, `reboot`, `mount`, `rm -rf /`).
+
+On-device models receive a compact version of the same contract to protect their context window.
+**Quick start chips** in Chat (above the input bar) and in Tools → Coding terminal prefill `/code`
+with six starter tasks: three small bash scripts (greeting script, file sorter, word count), a
+static site, a Python todo list and a tiny background web server. See
+[`docs/CODE-MODE.md`](docs/CODE-MODE.md) for the full harness design and extension notes.
+
+#### Optional Shizuku for advanced Android commands
+
+Termux cannot install APKs into Android, grant permissions, or run `pm`, `am`, `settings` or `cmd`
+as the ADB shell user. For those tasks the harness tells the model to suggest
+**[Shizuku](https://shizuku.rikka.app/)** instead of trying `su`/`sudo`. Shizuku is optional and
+user-managed: install it, start it with wireless debugging (Android 11+) or ADB from a computer,
+and enable `rish` in Termux to run ADB-level commands such as `rish -c 'pm install app.apk'`.
+
+Shizuku adds ADB-level access (shell user, UID 2000), not root: install APKs with `pm install`,
+manage permissions with `pm grant`/`appops`, control and inspect apps with `am`/`dumpsys`/`cmd`,
+and change some settings with `settings put`. It cannot read other apps' private data or modify
+system partitions, must be restarted after reboot on non-rooted phones, and LocalWarmEdge still
+blocks `pm uninstall`, `reboot`, `mount` and other destructive commands. The app only detects
+whether Shizuku is installed, shows the link and capability note in **Tools → Coding terminal**,
+and passes that status to the model — it never installs, starts or silently drives Shizuku for you.
 
 ### Backend tips
 

@@ -26,6 +26,7 @@
     <queries>
         <package android:name="com.google.ai.edge.gallery" />
         <package android:name="com.termux" />
+        <package android:name="moe.shizuku.privileged.api" />
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>

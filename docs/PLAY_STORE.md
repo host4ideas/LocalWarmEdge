@@ -187,10 +187,10 @@ Keep the "models are not bundled" requirement in every language.
 
 #### Release notes
 
-Use the localized 3.5.4 "What's new" copy in
-[`../store-assets/release-notes-3.5.4.md`](../store-assets/release-notes-3.5.4.md). Each block is
-under Play's 500-character limit (272-340 characters); paste the matching language when creating the
-release.
+Use the localized 3.6.0 "What's new" XML-tag blocks in
+[`../store-assets/release-notes-3.6.0.md`](../store-assets/release-notes-3.6.0.md) in this order:
+`<en-US>`, `<de-DE>`, `<es-ES>`, `<fr-FR>`. Each block is under Play's 500-character limit
+(472-488 characters); paste the matching language when creating the release.
 
 ---
 
@@ -244,7 +244,9 @@ For the current code:
   - Remote AI sends the prompt and active system prompt to the user's OpenAI-compatible endpoint.
   - The coding terminal plans commands with the selected on-device model by default; if the user
     enables remote AI and no local model is selected, the task and command output go to that
-    endpoint. Commands themselves execute locally in the user-selected Termux project.
+    endpoint. Commands themselves execute locally in the user-selected Termux project. Shizuku is
+    only detected (package visibility query) and opened/linked on request; LocalWarmEdge never
+    installs, starts or drives Shizuku automatically.
   - MCP sends tool arguments/results to the user's MCP server.
   - Skill install fetches the registry/skill URL supplied by the user.
   - The LAN preview server serves a user-selected folder, read-only, to the local network while the

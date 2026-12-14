@@ -23,6 +23,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import androidx.core.net.toUri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -52,9 +54,13 @@ interface TerminalRunner {
  * PendingIntent, so failures such as `allow-external-apps=false` surface immediately instead of
  * waiting for a result-file timeout.
  *
- * Prerequisites in Termux:
- * - `allow-external-apps=true` in ~/.termux/termux.properties
- * - LocalWarmEdge is allowed to run commands in Termux
+ * Setup (also shown in Tools -> Coding terminal):
+ * 1. Install the latest Termux release from GitHub or F-Droid (not the Play Store build).
+ * 2. Android Settings -> Apps -> Termux -> menu -> Allow restricted settings.
+ * 3. Android Settings -> Apps -> LocalWarmEdge -> App permissions -> Additional permissions ->
+ *    "Run commands in Termux environment" -> Allow (or use the in-app Grant permission button).
+ * 4. Paste [termuxSetupCommand] into Termux once: it sets `allow-external-apps=true` in
+ *    ~/.termux/termux.properties, runs `termux-reload-settings` and `termux-setup-storage`.
  */
 class TermuxBridge(context: Context) : TerminalRunner {
     private val appContext = context.applicationContext
@@ -69,10 +75,58 @@ class TermuxBridge(context: Context) : TerminalRunner {
         appContext.checkSelfPermission(RUN_PERMISSION) == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
+    /**
+     * Whether the installed Termux build actually exposes the RUN_COMMAND API. The old Play Store
+     * build does not declare the permission or service, so Android cannot show or grant it.
+     */
+    fun supportsRunCommand(): Boolean {
+        if (!isAvailable()) return false
+        val permissionDefined = runCatching {
+            appContext.packageManager.getPermissionInfo(RUN_PERMISSION, 0).packageName ==
+                TERMUX_PACKAGE
+        }.getOrDefault(false)
+        if (permissionDefined) return true
+        return runCatching {
+            val intent = Intent(ACTION_RUN_COMMAND)
+                .setClassName(TERMUX_PACKAGE, TERMUX_RUN_SERVICE)
+            appContext.packageManager.queryIntentServices(intent, 0).isNotEmpty()
+        }.getOrDefault(false)
+    }
+
+    /** Command for granting the Termux RUN_COMMAND permission via ADB or Shizuku (`rish`). */
+    fun grantCommand(): String = "pm grant ${appContext.packageName} $RUN_PERMISSION"
+
+    /**
+     * One command to paste into Termux once: enables external apps (replacing any existing value),
+     * reloads Termux settings and requests shared-storage access for SAF project folders.
+     */
+    fun termuxSetupCommand(): String =
+        "mkdir -p ~/.termux && " +
+            "sed -i '/^allow-external-apps[[:space:]]*=/d' ~/.termux/termux.properties 2>/dev/null; " +
+            "echo 'allow-external-apps=true' >> ~/.termux/termux.properties && " +
+            "termux-reload-settings && termux-setup-storage"
+
     override fun openTerminal(): Boolean = runCatching {
         val intent = appContext.packageManager.getLaunchIntentForPackage(TERMUX_PACKAGE)
             ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(intent)
+        true
+    }.getOrDefault(false)
+
+    /** Opens LocalWarmEdge's app-details page, where Android lists additional permissions. */
+    fun openAppSettings(): Boolean = runCatching {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            .setData("package:${appContext.packageName}".toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(intent)
+        true
+    }.getOrDefault(false)
+
+    /** Opens the F-Droid page for the maintained Termux build with RUN_COMMAND support. */
+    fun openInstallPage(): Boolean = runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, TERMUX_INSTALL_URL.toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         appContext.startActivity(intent)
         true
     }.getOrDefault(false)
@@ -86,6 +140,9 @@ class TermuxBridge(context: Context) : TerminalRunner {
             return@withContext TerminalRunResult(
                 error = "Termux is not installed. Install it from F-Droid or GitHub first.",
             )
+        }
+        if (!supportsRunCommand()) {
+            return@withContext TerminalRunResult(error = UNSUPPORTED_BUILD_ERROR)
         }
         if (!hasRunPermission()) {
             return@withContext TerminalRunResult(error = PERMISSION_ERROR)
@@ -172,7 +229,7 @@ class TermuxBridge(context: Context) : TerminalRunner {
         }
     }
 
-    private companion object {
+    companion object {
         const val TERMUX_PACKAGE = "com.termux"
         const val TERMUX_RUN_SERVICE = "com.termux.app.RunCommandService"
         const val ACTION_RUN_COMMAND = "com.termux.RUN_COMMAND"
@@ -188,7 +245,11 @@ class TermuxBridge(context: Context) : TerminalRunner {
 
         const val PERMISSION_ERROR =
             "LocalWarmEdge does not have the \"Run commands in Termux environment\" permission. " +
-                "Open Android Settings → Apps → LocalWarmEdge → Permissions → Additional " +
-                "permissions and allow it."
+                "Grant it from Tools → Coding terminal (Grant permission or App settings → " +
+                "Permissions → Additional permissions)."
+        const val UNSUPPORTED_BUILD_ERROR =
+            "The installed Termux build does not support RUN_COMMAND. The Play Store build is " +
+                "outdated; install Termux from F-Droid or GitHub, open it once, then try again."
+        const val TERMUX_INSTALL_URL = "https://f-droid.org/packages/com.termux/"
     }
 }

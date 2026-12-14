@@ -43,50 +43,31 @@ object CodingProtocol {
     const val RUN_MARKER = "[[RUN]]"
     const val MAX_STEPS = 6
 
-    fun systemPrompt(project: TerminalProject): String = buildString {
-        appendLine("You are a coding agent running on an Android phone through LocalWarmEdge.")
-        appendLine("You have user-approved shell access to this project:")
-        appendLine(project.path)
-        appendLine()
-        appendLine("To run one shell command, reply with exactly one line:")
-        appendLine("$RUN_MARKER <command>")
-        appendLine("The app executes it in the project directory and sends you stdout, stderr and")
-        appendLine("the exit code. You may create or edit files with shell redirection and heredocs.")
-        appendLine()
-        appendLine("Rules:")
-        appendLine("- One command per reply, and nothing else on that line.")
-        appendLine("- Stay inside the project directory. Do not use sudo, su, pm uninstall, dd to block")
-        appendLine("  devices, mkfs, reboot or mount.")
-        appendLine("- Keep commands short and deterministic. Prefer tests you can inspect.")
-        appendLine("- When the task is complete, reply normally with a concise summary and no marker.")
-    }
+    /**
+     * Full harness prompt for remote endpoints. The protocol, Termux environment, server
+     * guidance and optional Shizuku escalation all come from [CodeHarness].
+     */
+    fun systemPrompt(project: TerminalProject, shizukuInstalled: Boolean = false): String =
+        CodeHarness.systemPrompt(
+            CodeHarnessContext(
+                project = project,
+                localModel = false,
+                shizukuInstalled = shizukuInstalled,
+            ),
+        )
 
     /**
-     * Prompt for the on-device model. Small local models need a more explicit contract than the
-     * remote endpoint prompt: one fresh shell per command, a single marker line, and no questions.
+     * Compact prompt for the on-device model. Small local models need the protocol first and a
+     * shorter environment contract than remote endpoints; [CodeHarness] keeps both in sync.
      */
-    fun localSystemPrompt(project: TerminalProject): String = buildString {
-        appendLine("You are an autonomous coding agent running entirely on this Android phone.")
-        appendLine("Your working project directory is:")
-        appendLine(project.path)
-        appendLine()
-        appendLine("To run one shell command, write exactly one line and nothing else:")
-        appendLine("$RUN_MARKER <command>")
-        appendLine("The app runs that command in the project directory and replies with stdout,")
-        appendLine("stderr and the exit code. Then decide the next single command, or finish.")
-        appendLine()
-        appendLine("Example reply:")
-        appendLine("$RUN_MARKER ls -la")
-        appendLine()
-        appendLine("Rules:")
-        appendLine("- Each command starts in a fresh shell. Use && or cd in the same command.")
-        appendLine("- Inspect before editing: ls, cat, sed -n, grep -R, git status.")
-        appendLine("- Use non-interactive flags (for example -y, --yes, -q).")
-        appendLine("- Never use sudo, su, pm uninstall, dd to block devices, mkfs, reboot or mount.")
-        appendLine("- Never ask a question. If something is unclear, inspect the project first.")
-        appendLine("- Output only one $RUN_MARKER line per reply, or a final summary without it.")
-        appendLine("- When the task is complete, reply with a short summary and no marker.")
-    }
+    fun localSystemPrompt(project: TerminalProject, shizukuInstalled: Boolean = false): String =
+        CodeHarness.systemPrompt(
+            CodeHarnessContext(
+                project = project,
+                localModel = true,
+                shizukuInstalled = shizukuInstalled,
+            ),
+        )
 
     fun localTaskMessage(task: String, project: TerminalProject): String = buildString {
         appendLine("Task: ${task.trim()}")
@@ -128,6 +109,7 @@ object CodingProtocol {
 class CodingAgent(
     private val remote: RemoteChatClient,
     private val terminal: TerminalRunner,
+    private val shizukuInstalled: Boolean = false,
 ) {
     suspend fun run(
         endpoint: RemoteEndpoint,
@@ -136,7 +118,7 @@ class CodingAgent(
         project: TerminalProject,
         onEvent: (CodingEvent) -> Unit,
     ): CodingResult = withContext(Dispatchers.IO) {
-        val system = CodingProtocol.systemPrompt(project)
+        val system = CodingProtocol.systemPrompt(project, shizukuInstalled)
         val turns = mutableListOf(
             RemoteTurn(
                 role = "user",

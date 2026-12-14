@@ -71,6 +71,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -116,6 +117,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.host4ideas.localwarmedge.core.CodeHarness
 import io.github.host4ideas.localwarmedge.data.db.ChatMessage
 import io.github.host4ideas.localwarmedge.data.db.ChatRole
 import io.github.host4ideas.localwarmedge.data.db.InferenceBackend
@@ -136,6 +138,8 @@ fun ChatScreen(
     viewModel: MainViewModel,
     onNavigateToModels: () -> Unit,
     onNavigateToProfiles: () -> Unit,
+    pendingDraft: String? = null,
+    onDraftConsumed: () -> Unit = {},
 ) {
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val activeProfile by viewModel.activeProfile.collectAsStateWithLifecycle()
@@ -162,6 +166,14 @@ fun ChatScreen(
         mutableStateOf(activeProfile?.useDocumentContext == true)
     }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(pendingDraft) {
+        if (!pendingDraft.isNullOrBlank()) {
+            input = pendingDraft
+            onDraftConsumed()
+            viewModel.onChatInput()
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.onChatSurfaceOpened()
@@ -328,22 +340,40 @@ fun ChatScreen(
             }
         }
 
-        if (input.startsWith("/") && skills.isNotEmpty()) {
+        if (streaming == null && (input.isBlank() || input.startsWith("/"))) {
             LazyRow(
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .testTag("quick_code_chips"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 item {
                     AssistChip(
                         onClick = { input = "/code " },
                         label = { Text("/code", maxLines = 1) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.Terminal,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        },
                     )
                 }
-                items(skills, key = { it.id }) { skill ->
+                items(CodeHarness.starterTasks, key = { "starter_${it.id}" }) { task ->
                     AssistChip(
-                        onClick = { input = "/${skill.id} " },
-                        label = { Text("/${skill.id}", maxLines = 1) },
+                        onClick = { input = "/code ${task.prompt}" },
+                        label = { Text(task.title, maxLines = 1) },
+                        modifier = Modifier.testTag("quick_code_${task.id}"),
                     )
+                }
+                if (input.startsWith("/") && skills.isNotEmpty()) {
+                    items(skills, key = { "skill_${it.id}" }) { skill ->
+                        AssistChip(
+                            onClick = { input = "/${skill.id} " },
+                            label = { Text("/${skill.id}", maxLines = 1) },
+                        )
+                    }
                 }
             }
         }

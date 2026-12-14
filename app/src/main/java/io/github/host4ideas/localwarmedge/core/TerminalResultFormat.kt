@@ -26,6 +26,14 @@ object TerminalResultFormat {
     /** `Activity.RESULT_OK`; Termux sends this when no internal Termux error was raised. */
     const val NO_TERMUX_ERROR = -1
 
+    /** Error code Termux RUN_COMMAND uses when a pre-execution check such as properties fails. */
+    const val RUN_COMMAND_FAILED_ERROR = 2
+
+    const val ALLOW_EXTERNAL_APPS_HINT =
+        "Termux blocked the command: allow-external-apps is not enabled. Tap \"Copy Termux " +
+            "setup\", paste the command into Termux (it sets allow-external-apps=true in " +
+            "~/.termux/termux.properties and runs termux-reload-settings), then tap Test again."
+
     fun runResult(
         stdout: String?,
         stderr: String?,
@@ -38,17 +46,31 @@ object TerminalResultFormat {
             .joinToString("\n")
             .trim()
             .take(MAX_OUTPUT)
-        val error = when {
-            !errMsg.isNullOrBlank() -> errMsg.trim().take(MAX_ERROR)
+        return TerminalRunResult(
+            exitCode = exitCode,
+            output = output,
+            error = friendlyError(errCode, errMsg),
+        )
+    }
+
+    /**
+     * Termux sends a long diagnostic report when RUN_COMMAND fails before execution. Keep the
+     * common allow-external-apps failure actionable instead of dumping the whole report.
+     */
+    fun friendlyError(errCode: Int, errMsg: String?): String? {
+        val raw = errMsg?.trim().orEmpty()
+        if (
+            raw.contains("allow-external-apps", ignoreCase = true) ||
+            raw.contains("RunCommandService requires", ignoreCase = true)
+        ) {
+            return ALLOW_EXTERNAL_APPS_HINT
+        }
+        return when {
+            raw.isNotEmpty() -> raw.take(MAX_ERROR)
             errCode != NO_TERMUX_ERROR ->
                 "Termux reported an internal error (code $errCode)."
             else -> null
         }
-        return TerminalRunResult(
-            exitCode = exitCode,
-            output = output,
-            error = error,
-        )
     }
 
     private const val MAX_OUTPUT = 30_000

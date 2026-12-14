@@ -63,7 +63,30 @@ class TerminalResultFormatTest {
             errCode = 1,
             errMsg = "allow-external-apps property is not set to true",
         )
-        assertEquals("allow-external-apps property is not set to true", result.error)
+        val error = result.error
+        assertEquals(TerminalResultFormat.ALLOW_EXTERNAL_APPS_HINT, error)
+        assertTrue(error!!.contains("allow-external-apps=true"))
+        assertFalse(result.isSuccess)
+    }
+
+    @Test
+    fun mapsRunCommandReportToActionableHint() {
+        val report = """
+            Termux Plugin Execution Command Error (2) Error: RunCommandService requires
+            `allow-external-apps` property to be set to `true` in `~/.termux/termux.properties` file.
+            Report info: ... long stack trace ...
+        """.trimIndent()
+        val result = TerminalResultFormat.runResult(
+            stdout = null,
+            stderr = null,
+            exitCode = null,
+            errCode = TerminalResultFormat.RUN_COMMAND_FAILED_ERROR,
+            errMsg = report,
+        )
+        val error = result.error
+        assertEquals(TerminalResultFormat.ALLOW_EXTERNAL_APPS_HINT, error)
+        assertTrue(error!!.contains("Copy Termux setup"))
+        assertFalse(error.contains("Report info"))
         assertFalse(result.isSuccess)
     }
 

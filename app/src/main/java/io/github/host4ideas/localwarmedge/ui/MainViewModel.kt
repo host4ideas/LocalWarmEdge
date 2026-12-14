@@ -28,6 +28,7 @@ import io.github.host4ideas.localwarmedge.LocalWarmEdgeApp
 import io.github.host4ideas.localwarmedge.core.AgentLimits
 import io.github.host4ideas.localwarmedge.core.CatalogModel
 import io.github.host4ideas.localwarmedge.core.ChatImageStore
+import io.github.host4ideas.localwarmedge.core.CodeHarness
 import io.github.host4ideas.localwarmedge.core.CodingAgent
 import io.github.host4ideas.localwarmedge.core.CodingEvent
 import io.github.host4ideas.localwarmedge.core.CodingResult
@@ -49,6 +50,7 @@ import io.github.host4ideas.localwarmedge.core.SkillParser
 import io.github.host4ideas.localwarmedge.core.TerminalMode
 import io.github.host4ideas.localwarmedge.core.TerminalProject
 import io.github.host4ideas.localwarmedge.core.TerminalProjectResolver
+import io.github.host4ideas.localwarmedge.core.TermuxBridge
 import io.github.host4ideas.localwarmedge.core.WarmTtl
 import io.github.host4ideas.localwarmedge.data.db.InferenceBackend
 import io.github.host4ideas.localwarmedge.data.db.ChatMessage
@@ -109,10 +111,6 @@ private data class SkillExpansion(
 )
 
 private const val DEVICE_ACTIONS_SKILL = "device-actions"
-private const val TERMUX_PERMISSION_HINT =
-    "Grant LocalWarmEdge the \"Run commands in Termux environment\" permission: Android " +
-        "Settings → Apps → LocalWarmEdge → Permissions → Additional permissions. The Tools → " +
-        "Coding terminal card also has a Grant button."
 
 data class DownloadUi(
     val running: Boolean = false,
@@ -169,8 +167,18 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         MutableStateFlow(container.termuxBridge.hasRunPermission())
     val termuxPermissionGranted: StateFlow<Boolean> = _termuxPermissionGranted.asStateFlow()
 
+    private val _termuxSupportsRunCommand =
+        MutableStateFlow(container.termuxBridge.supportsRunCommand())
+    val termuxSupportsRunCommand: StateFlow<Boolean> = _termuxSupportsRunCommand.asStateFlow()
+
+    private val _shizukuInstalled = MutableStateFlow(container.shizukuBridge.isInstalled())
+    val shizukuInstalled: StateFlow<Boolean> = _shizukuInstalled.asStateFlow()
+
     private val _pendingCodingTask = MutableStateFlow<String?>(null)
     val pendingCodingTask: StateFlow<String?> = _pendingCodingTask.asStateFlow()
+
+    private val _terminalMessage = MutableStateFlow<String?>(null)
+    val terminalMessage: StateFlow<String?> = _terminalMessage.asStateFlow()
 
     private var codingJob: Job? = null
 
@@ -685,16 +693,20 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             return
         }
         settings.setTerminalProject(project.treeUri, project.path)
+        _terminalMessage.value = null
         _uiMessages.tryEmit("Terminal project: ${project.path}")
     }
 
     fun clearTerminalProject() {
         settings.setTerminalProject(null, null)
+        _terminalMessage.value = null
     }
 
     fun refreshTermux() {
         _termuxAvailable.value = container.termuxBridge.isAvailable()
+        _termuxSupportsRunCommand.value = container.termuxBridge.supportsRunCommand()
         _termuxPermissionGranted.value = container.termuxBridge.hasRunPermission()
+        _shizukuInstalled.value = container.shizukuBridge.isInstalled()
     }
 
     /**
@@ -703,13 +715,17 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
      */
     fun onTermuxPermissionResult(granted: Boolean) {
         refreshTermux()
-        if (granted && _termuxPermissionGranted.value) {
-            _uiMessages.tryEmit("Termux permission granted. Tap Test to verify.")
-        } else {
-            _uiMessages.tryEmit(
-                "Permission not granted. Open Android Settings → Apps → LocalWarmEdge → " +
-                    "Permissions → Additional permissions and allow \"Run commands in Termux " +
-                    "environment\".",
+        when {
+            granted && _termuxPermissionGranted.value -> {
+                _terminalMessage.value = null
+                _uiMessages.tryEmit("Termux permission granted. Tap Test to verify.")
+            }
+            !_termuxSupportsRunCommand.value ->
+                _uiMessages.tryEmit(TermuxBridge.UNSUPPORTED_BUILD_ERROR)
+            else -> _uiMessages.tryEmit(
+                "Permission not granted. Use App settings → Permissions → Additional " +
+                    "permissions, or grant it with ADB/Shizuku: " +
+                    container.termuxBridge.grantCommand(),
             )
         }
     }
@@ -720,6 +736,37 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         }
     }
 
+    fun openTermuxAppSettings() {
+        if (!container.termuxBridge.openAppSettings()) {
+            _uiMessages.tryEmit(
+                "Open Android Settings → Apps → LocalWarmEdge → Permissions → Additional permissions.",
+            )
+        }
+    }
+
+    fun openTermuxInstallPage() {
+        if (!container.termuxBridge.openInstallPage()) {
+            _uiMessages.tryEmit("Could not open a browser. Visit ${TermuxBridge.TERMUX_INSTALL_URL}")
+        }
+    }
+
+    fun termuxGrantCommand(): String = container.termuxBridge.grantCommand()
+
+    fun termuxSetupCommand(): String = container.termuxBridge.termuxSetupCommand()
+
+    private fun termuxPermissionHint(): String =
+        "LocalWarmEdge needs the \"Run commands in Termux environment\" permission. In Tools → " +
+            "Coding terminal tap Grant permission or App settings → Permissions → Additional " +
+            "permissions. If Android does not list it, make sure Termux is the F-Droid or GitHub " +
+            "build (the Play build lacks RUN_COMMAND), or grant it via Shizuku/ADB: " +
+            container.termuxBridge.grantCommand()
+
+    fun openShizuku() {
+        if (!container.shizukuBridge.open()) {
+            _uiMessages.tryEmit("Could not open Shizuku. Visit ${CodeHarness.SHIZUKU_URL}")
+        }
+    }
+
     fun testTerminal() {
         val project = currentTerminalProject()
         if (project == null) {
@@ -727,6 +774,7 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             return
         }
         viewModelScope.launch {
+            _terminalMessage.value = null
             _uiMessages.tryEmit("Testing Termux…")
             val result = withContext(Dispatchers.IO) {
                 container.termuxBridge.run(
@@ -736,13 +784,13 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                 )
             }
             refreshTermux()
-            _uiMessages.tryEmit(
-                when {
-                    result.error != null -> "Terminal: ${result.error}"
-                    result.exitCode == 0 -> "Terminal OK: ${result.output.take(160)}"
-                    else -> "Terminal exit ${result.exitCode}: ${result.output.take(160)}"
-                },
-            )
+            val message = when {
+                result.error != null -> "Terminal: ${result.error}"
+                result.exitCode == 0 -> "Terminal OK: ${result.output.take(160)}"
+                else -> "Terminal exit ${result.exitCode}: ${result.output.take(160)}"
+            }
+            _terminalMessage.value = message
+            _uiMessages.tryEmit(message)
         }
     }
 
@@ -774,8 +822,12 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             codingFailure(profile, "Termux is not installed. Install it from F-Droid or GitHub.")
             return
         }
+        if (!container.termuxBridge.supportsRunCommand()) {
+            codingFailure(profile, TermuxBridge.UNSUPPORTED_BUILD_ERROR)
+            return
+        }
         if (!container.termuxBridge.hasRunPermission()) {
-            codingFailure(profile, TERMUX_PERMISSION_HINT)
+            codingFailure(profile, termuxPermissionHint())
             return
         }
         if (localCodingModel(profile) == null && _remoteEndpoint.value == null) {
@@ -803,8 +855,12 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
             codingFailure(profile, "Termux is not installed. Install it from F-Droid or GitHub.")
             return
         }
+        if (!container.termuxBridge.supportsRunCommand()) {
+            codingFailure(profile, TermuxBridge.UNSUPPORTED_BUILD_ERROR)
+            return
+        }
         if (!container.termuxBridge.hasRunPermission()) {
-            codingFailure(profile, TERMUX_PERMISSION_HINT)
+            codingFailure(profile, termuxPermissionHint())
             return
         }
         val localModel = localCodingModel(profile)
@@ -892,7 +948,11 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
                 "The warm chat model did not unload. Tap Unload in the chat, then retry /code."
             }
         }
-        return LocalCodingAgent(app, container.termuxBridge).run(
+        return LocalCodingAgent(
+            context = app,
+            terminal = container.termuxBridge,
+            shizukuInstalled = container.shizukuBridge.isInstalled(),
+        ).run(
             modelPath = model.absolutePath,
             backend = profile.backend,
             task = task,
@@ -908,7 +968,11 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
         project: TerminalProject,
         requestId: String,
     ): CodingResult {
-        val agent = CodingAgent(container.remoteClient, container.termuxBridge)
+        val agent = CodingAgent(
+            remote = container.remoteClient,
+            terminal = container.termuxBridge,
+            shizukuInstalled = container.shizukuBridge.isInstalled(),
+        )
         return agent.run(
             endpoint = endpoint,
             token = container.secureTokenStore.getSecret("remote_token"),

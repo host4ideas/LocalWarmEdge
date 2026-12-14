@@ -25,6 +25,12 @@
       "name": "Device actions",
       "description": "Turn one device request into a safe confirmation-gated action.",
       "url": "https://raw.githubusercontent.com/host4ideas/LocalWarmEdge/main/docs/skills/device-actions.md"
+    },
+    {
+      "id": "code-mode",
+      "name": "Android code mode",
+      "description": "Plan small Android projects with Termux and know when to suggest Shizuku.",
+      "url": "https://raw.githubusercontent.com/host4ideas/LocalWarmEdge/main/docs/skills/code-mode.md"
     }
   ]
 }

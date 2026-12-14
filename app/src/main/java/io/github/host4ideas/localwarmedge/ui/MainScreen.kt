@@ -110,6 +110,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val hasModel = effectiveModelPath != null && models.any { it.path == effectiveModelPath }
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var pendingChatDraft by rememberSaveable { mutableStateOf<String?>(null) }
     var notificationsRequested by rememberSaveable { mutableStateOf(false) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -254,10 +255,18 @@ fun MainScreen(viewModel: MainViewModel) {
                         viewModel = viewModel,
                         onNavigateToModels = { selectedTab = 2 },
                         onNavigateToProfiles = { selectedTab = 1 },
+                        pendingDraft = pendingChatDraft,
+                        onDraftConsumed = { pendingChatDraft = null },
                     )
                     1 -> ProfilesScreen(viewModel)
                     2 -> ModelsScreen(viewModel)
-                    3 -> ExtensionsScreen(viewModel)
+                    3 -> ExtensionsScreen(
+                        viewModel = viewModel,
+                        onQuickCodeTask = { prompt ->
+                            pendingChatDraft = "/code $prompt"
+                            selectedTab = 0
+                        },
+                    )
                     else -> SettingsScreen(viewModel)
                 }
             }

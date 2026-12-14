@@ -22,8 +22,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cloud
@@ -50,26 +53,29 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,10 +85,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.host4ideas.localwarmedge.core.CodeHarness
 import io.github.host4ideas.localwarmedge.core.TerminalMode
 import io.github.host4ideas.localwarmedge.ui.MainViewModel
 import io.github.host4ideas.localwarmedge.ui.components.GradientHero
@@ -94,7 +104,10 @@ private const val TERMUX_RUN_PERMISSION = "com.termux.permission.RUN_COMMAND"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ExtensionsScreen(viewModel: MainViewModel) {
+fun ExtensionsScreen(
+    viewModel: MainViewModel,
+    onQuickCodeTask: (String) -> Unit = {},
+) {
     val models by viewModel.models.collectAsStateWithLifecycle()
     val skills by viewModel.skills.collectAsStateWithLifecycle()
     val mcpServers by viewModel.mcpServers.collectAsStateWithLifecycle()
@@ -105,8 +118,11 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
     val autoHandoff by viewModel.autoHandoff.collectAsStateWithLifecycle()
     val terminalMode by viewModel.terminalMode.collectAsStateWithLifecycle()
     val terminalProjectPath by viewModel.terminalProjectPath.collectAsStateWithLifecycle()
+    val terminalMessage by viewModel.terminalMessage.collectAsStateWithLifecycle()
     val termuxAvailable by viewModel.termuxAvailable.collectAsStateWithLifecycle()
+    val termuxSupportsRunCommand by viewModel.termuxSupportsRunCommand.collectAsStateWithLifecycle()
     val termuxPermissionGranted by viewModel.termuxPermissionGranted.collectAsStateWithLifecycle()
+    val shizukuInstalled by viewModel.shizukuInstalled.collectAsStateWithLifecycle()
     val secondaryModelPath by viewModel.secondaryModelPath.collectAsStateWithLifecycle()
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
     val extensionBusy by viewModel.extensionBusy.collectAsStateWithLifecycle()
@@ -160,8 +176,9 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
         viewModel.onTermuxPermissionResult(granted)
     }
 
-    // Termux may have been installed or its permission granted while this tab was hidden.
-    LaunchedEffect(Unit) {
+    // Termux may have been installed or its permission granted while this tab was hidden
+    // or while the user was away in Android Settings / Termux.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshTermux()
     }
 
@@ -573,7 +590,7 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
         item {
             SectionTitle(
                 "Coding terminal",
-                "Run /code with the on-device model in a Termux project. Ask approves once; Auto runs directly.",
+                "Code-mode harness: /code runs Termux commands in your project. Ask approves once; Auto runs directly.",
             )
         }
         item {
@@ -584,6 +601,7 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                     Text(
                         when {
                             !termuxAvailable -> "Termux not detected"
+                            !termuxSupportsRunCommand -> "Termux build lacks RUN_COMMAND"
                             !termuxPermissionGranted -> "Termux detected · permission needed"
                             else -> "Termux ready"
                         },
@@ -626,14 +644,75 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (termuxAvailable && !termuxPermissionGranted) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Setup Termux to run commands:\n" +
+                        "1. Download and install the latest Termux release from GitHub or " +
+                        "F-Droid (not the Play Store build).\n" +
+                        "2. Android Settings → Apps → Termux → Allow restricted settings " +
+                        "(menu ⋮ on some phones).\n" +
+                        "3. Android Settings → Apps → LocalWarmEdge → App permissions → " +
+                        "Additional permissions → Run commands in Termux environment → Allow " +
+                        "(or tap Grant permission / App settings below). It belongs to " +
+                        "LocalWarmEdge, not Termux.\n" +
+                        "4. Tap Copy Termux setup, paste the command into Termux once, then " +
+                        "tap Test.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("termux_setup_steps"),
+                )
+                if (!termuxAvailable) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Android has not allowed LocalWarmEdge to run commands in Termux. Grant " +
-                            "the permission, then tap Test.",
+                        "Install Termux from F-Droid or GitHub (the Play Store build is outdated " +
+                            "and lacks the RUN_COMMAND API LocalWarmEdge needs), open it once, " +
+                            "then tap Test.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
+                } else if (!termuxSupportsRunCommand) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "The installed Termux build does not provide the RUN_COMMAND service. " +
+                            "The Play Store build is outdated — install Termux from F-Droid or " +
+                            "GitHub, open it once, then tap Test.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else if (!termuxPermissionGranted) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Android has not granted LocalWarmEdge the \"Run commands in Termux " +
+                            "environment\" permission. Tap Grant permission; if no dialog appears, " +
+                            "open App settings → Permissions → Additional permissions (also called " +
+                            "Other permissions on some phones). It belongs to LocalWarmEdge, not " +
+                            "to Termux.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "If Android does not list it: keep Termux installed from F-Droid/GitHub, " +
+                            "reinstall LocalWarmEdge or reboot if Termux was installed later, or " +
+                            "grant it with Shizuku (Termux: rish -c '<command>') or from a PC " +
+                            "(adb shell <command>):",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            viewModel.termuxGrantCommand(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            onClick = { copyToClipboard(context, viewModel.termuxGrantCommand()) },
+                            modifier = Modifier.testTag("termux_grant_copy"),
+                        ) {
+                            Text("Copy")
+                        }
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
@@ -646,8 +725,17 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                     ) {
                         Text("Choose folder")
                     }
-                    OutlinedButton(onClick = viewModel::openTermux) {
-                        Text("Open Termux")
+                    if (termuxAvailable) {
+                        OutlinedButton(onClick = viewModel::openTermux) {
+                            Text("Open Termux")
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = viewModel::openTermuxInstallPage,
+                            modifier = Modifier.testTag("termux_install_button"),
+                        ) {
+                            Text("Get Termux")
+                        }
                     }
                     OutlinedButton(
                         onClick = viewModel::testTerminal,
@@ -655,24 +743,187 @@ fun ExtensionsScreen(viewModel: MainViewModel) {
                     ) {
                         Text("Test")
                     }
-                    if (termuxAvailable && !termuxPermissionGranted) {
+                    OutlinedButton(
+                        onClick = { copyToClipboard(context, viewModel.termuxSetupCommand()) },
+                        modifier = Modifier.testTag("termux_setup_copy"),
+                    ) {
+                        Text("Copy Termux setup")
+                    }
+                    if (termuxAvailable && termuxSupportsRunCommand && !termuxPermissionGranted) {
                         Button(
                             onClick = { termuxPermissionLauncher.launch(TERMUX_RUN_PERMISSION) },
                             modifier = Modifier.testTag("terminal_grant_button"),
                         ) {
                             Text("Grant permission")
                         }
+                        OutlinedButton(
+                            onClick = viewModel::openTermuxAppSettings,
+                            modifier = Modifier.testTag("termux_app_settings_button"),
+                        ) {
+                            Text("App settings")
+                        }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                terminalMessage?.let { message ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (message.startsWith("Terminal OK")) {
+                            WarmGreen
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        modifier = Modifier.testTag("terminal_status_message"),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("termux_setup_note"),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Termux fix for Error Code 2 (allow-external-apps)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = {
+                                    copyToClipboard(context, viewModel.termuxSetupCommand())
+                                },
+                                modifier = Modifier.testTag("termux_setup_note_copy"),
+                            ) {
+                                Text("Copy")
+                            }
+                        }
+                        Text(
+                            "Paste this command into Termux once, or when Test reports " +
+                                "allow-external-apps / Error Code 2:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            viewModel.termuxSetupCommand(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.testTag("termux_setup_command"),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "It sets allow-external-apps=true in ~/.termux/termux.properties " +
+                                "(replacing any old value), runs termux-reload-settings and " +
+                                "termux-setup-storage. Then tap Test again; if it still fails, " +
+                                "restart Termux and tap Test.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    "Use /code in Chat. The selected on-device model plans the task and runs one " +
-                        "approved shell command at a time in this folder; a remote endpoint is " +
-                        "only needed when no local model is selected. Termux must allow external " +
-                        "apps (allow-external-apps=true) and have storage access to the folder.",
+                    "Quick start tasks",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Tap a task to open Chat with /code pre-filled. Includes small bash scripts, " +
+                        "a static site, Python and a local web server.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    CodeHarness.starterTasks.forEach { task ->
+                        AssistChip(
+                            onClick = { onQuickCodeTask(task.prompt) },
+                            label = { Text(task.title, maxLines = 1) },
+                            modifier = Modifier.testTag("tools_quick_${task.id}"),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Use /code in Chat. The code-mode harness teaches the selected model the " +
+                        "Termux workflow, Android limits, preview options and when to suggest " +
+                        "Shizuku. It runs one approved shell command at a time in this folder; a " +
+                        "remote endpoint is only needed when no local model is selected.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.Security,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Shizuku (optional)", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    InfoChip(
+                        if (shizukuInstalled) "INSTALLED" else "NOT INSTALLED",
+                        color = if (shizukuInstalled) {
+                            WarmGreen
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Advanced Android commands that Termux cannot run (install APKs, grant " +
+                        "permissions, am, settings, cmd or a privileged shell) need ADB-level " +
+                        "access. The coding agent suggests Shizuku for those tasks.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                CodeHarness.shizukuCapabilities().forEach { capability ->
+                    Text(
+                        "• $capability",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    CodeHarness.shizukuLimits(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = viewModel::openShizuku,
+                        modifier = Modifier.testTag("shizuku_button"),
+                    ) {
+                        Text(if (shizukuInstalled) "Open Shizuku" else "Get Shizuku")
+                    }
+                    Text(
+                        CodeHarness.SHIZUKU_URL,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable(onClick = viewModel::openShizuku)
+                            .padding(vertical = 10.dp),
+                    )
+                }
             }
         }
 
@@ -741,5 +992,6 @@ private fun SwitchRow(
 
 private fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("LocalWarmEdge URL", text))
+    clipboard.setPrimaryClip(ClipData.newPlainText("LocalWarmEdge", text))
+    Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
 }

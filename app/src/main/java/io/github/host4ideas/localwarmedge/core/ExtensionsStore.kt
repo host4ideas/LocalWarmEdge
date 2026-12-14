@@ -68,18 +68,34 @@ class ExtensionsStore(context: Context) {
     }
 
     private fun seedBundledSkills() {
-        if (prefs.getBoolean(KEY_SEEDED_BUNDLED, false)) return
+        val storedVersion = prefs.getInt(KEY_SEEDED_BUNDLED_VERSION, 0)
+        val seededVersion = when {
+            storedVersion > 0 -> storedVersion
+            prefs.getBoolean(KEY_SEEDED_BUNDLED, false) -> 1
+            else -> 0
+        }
+        if (seededVersion >= BUNDLED_SKILLS_VERSION) return
         runCatching {
-            val raw = appContext.assets.open("skills/device-actions.md")
-                .bufferedReader()
-                .use { it.readText() }
-            val skill = SkillParser.parse(
-                raw = raw,
-                sourceUrl = "asset://skills/device-actions.md",
-                fallbackId = "device-actions",
-            )
-            saveSkill(skill)
-            prefs.edit().putBoolean(KEY_SEEDED_BUNDLED, true).apply()
+            val existing = skills().associateBy { it.id }
+            BUNDLED_SKILLS.forEach { (id, assetPath) ->
+                val current = existing[id]
+                // Refresh bundled skills on version bumps, but never overwrite user-installed ones.
+                if (current != null && !current.sourceUrl.startsWith("asset://")) return@forEach
+                val raw = appContext.assets.open(assetPath)
+                    .bufferedReader()
+                    .use { it.readText() }
+                saveSkill(
+                    SkillParser.parse(
+                        raw = raw,
+                        sourceUrl = "asset://$assetPath",
+                        fallbackId = id,
+                    ),
+                )
+            }
+            prefs.edit()
+                .putBoolean(KEY_SEEDED_BUNDLED, true)
+                .putInt(KEY_SEEDED_BUNDLED_VERSION, BUNDLED_SKILLS_VERSION)
+                .apply()
         }
     }
 
@@ -215,6 +231,12 @@ class ExtensionsStore(context: Context) {
         private const val KEY_MCP = "mcp_servers"
         private const val KEY_REMOTE = "remote_endpoint"
         private const val KEY_SEEDED_BUNDLED = "seeded_bundled_skills"
+        private const val KEY_SEEDED_BUNDLED_VERSION = "seeded_bundled_skills_version"
+        private const val BUNDLED_SKILLS_VERSION = 3
+        private val BUNDLED_SKILLS = listOf(
+            "device-actions" to "skills/device-actions.md",
+            "code-mode" to "skills/code-mode.md",
+        )
 
         fun slug(value: String): String = value
             .lowercase(Locale.ROOT)

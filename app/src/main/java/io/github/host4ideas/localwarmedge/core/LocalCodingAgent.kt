@@ -46,6 +46,7 @@ import kotlinx.coroutines.withContext
 class LocalCodingAgent(
     context: Context,
     private val terminal: TerminalRunner,
+    private val shizukuInstalled: Boolean = false,
 ) {
     private val appContext = context.applicationContext
 
@@ -80,7 +81,9 @@ class LocalCodingAgent(
             onEvent(CodingEvent.Notice("Model ready. Planning the first command…"))
             newEngine.createConversation(
                 ConversationConfig(
-                    systemInstruction = Contents.of(CodingProtocol.localSystemPrompt(project)),
+                    systemInstruction = Contents.of(
+                        CodingProtocol.localSystemPrompt(project, shizukuInstalled),
+                    ),
                     prefillPrefaceOnInit = false,
                     maxOutputToken = MAX_OUTPUT_TOKENS,
                 ),
