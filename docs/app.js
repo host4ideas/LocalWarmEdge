@@ -1,6 +1,6 @@
-/* Copyright 2026 host4ideas (https://github.com/host4ideas) · AGPL-3.0-only
+/* Copyright 2026 host4ideas (https://github.com/host4ideas) · Apache-2.0
  * Part of LocalWarmEdge by host4ideas — https://github.com/host4ideas/LocalWarmEdge
- * Additional attribution terms under GNU AGPL v3 section 7(b): see NOTICE. */
+ * Licensed under the Apache License, Version 2.0: see LICENSE and NOTICE. */
 (function () {
   "use strict";
 

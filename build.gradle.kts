@@ -1,9 +1,9 @@
 // Copyright 2026 host4ideas (https://github.com/host4ideas)
 // Copyright 2026 LocalWarmEdge contributors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 //
 // Part of LocalWarmEdge by host4ideas — https://github.com/host4ideas/LocalWarmEdge
-// Additional attribution terms under GNU AGPL v3 section 7(b): see NOTICE.
+// Licensed under the Apache License, Version 2.0: see LICENSE and NOTICE.
 
 plugins {
     alias(libs.plugins.android.application) apply false

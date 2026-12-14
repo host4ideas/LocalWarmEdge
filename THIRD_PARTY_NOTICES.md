@@ -1,16 +1,15 @@
 # Third-party notices
 
-LocalWarmEdge is licensed under the GNU Affero General Public License v3.0
-(AGPL-3.0-only) with an attribution additional term under section 7(b) (see
-[NOTICE](NOTICE)). It depends on the following open-source projects and runtime
-components. Model weights are **not** distributed with this app; each model has its
-own license on its model card.
+LocalWarmEdge is licensed under the Apache License, Version 2.0 (Apache-2.0).
+See [LICENSE](LICENSE) and the project attribution notice in [NOTICE](NOTICE).
+It depends on the following open-source and runtime components. Model weights are
+**not** distributed with this app; each model has its own license on its model card.
 
 | Component | Use | License |
 | --- | --- | --- |
-| [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) (`com.google.ai.edge.litertlm:litertlm-android`) | On-device LLM runtime and native JNI library | Apache-2.0 |
+| [LiteRT / LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) (`com.google.ai.edge.litert`, `litertlm-android`) | On-device LLM runtime and native JNI library | Apache-2.0 |
 | AndroidX / Jetpack Compose / Material 3 | UI toolkit | Apache-2.0 |
-| [Glance](https://developer.android.com/jetpack/androidx/releases/glance) (`glance-appwidget`, `glance-material3`) | Home-screen widgets | Apache-2.0 |
+| [Glance](https://developer.android.com/jetpack/androidx/releases/glance) (`glance-appwidget`, `glance-material3`, `glance-appwidget-external-protobuf`) | Home-screen widgets | Apache-2.0; BSD-3-Clause (protobuf) |
 | [Room](https://developer.android.com/training/data-storage/room) | SQLite persistence and FTS5 access | Apache-2.0 |
 | [AndroidX SQLite bundled driver](https://developer.android.com/jetpack/androidx/releases/sqlite) | Bundled SQLite build that guarantees FTS5 | Apache-2.0 |
 | [WorkManager](https://developer.android.com/topic/libraries/architecture/workmanager) | Background indexing/downloads | Apache-2.0 |
@@ -19,8 +18,12 @@ own license on its model card.
 | [Kotlin](https://kotlinlang.org) | Language/runtime | Apache-2.0 |
 | Material Symbols / Material Icons | UI icons | Apache-2.0 |
 | [Gson](https://github.com/google/gson) | Transitive dependency of LiteRT-LM | Apache-2.0 |
+| [Tink](https://github.com/google/tink) (`tink-android`, via AndroidX Security Crypto) | Encryption support | Apache-2.0 |
+| [Guava](https://github.com/google/guava) (`guava`, `failureaccess`, `listenablefuture`) | Transitive dependency | Apache-2.0 |
+| [Bouncy Castle](https://www.bouncycastle.org/) (`bcprov`, `bcpkix`, `bcutil` via Tink) | Cryptography provider | Bouncy Castle Licence |
+| [Google Play services](https://developers.google.com/android/guides/setup) (`play-services-basement`, `play-services-tasks`, via LiteRT-LM) | Runtime dependency of LiteRT-LM | Android Software Development Kit License |
+| [Google Play Core](https://developer.android.com/guide/playcore) (`ai-delivery`, `asset-delivery`, `core-common`, via LiteRT-LM) | Runtime dependency of LiteRT-LM | Play Core Software Development Kit Terms of Service |
 
-If you redistribute a modified version, retain the AGPL-3.0-only license and notices
-and comply with the licenses of any model files, fonts or assets you add. If you run a
-modified version as a network service, the AGPL requires you to offer its corresponding
-source to users.
+If you redistribute a modified version, retain `LICENSE`, `NOTICE`, the copyright and
+attribution notices, and comply with the licenses of any model files, fonts or assets
+you add. The Google Play runtime components remain under their own Google terms.
