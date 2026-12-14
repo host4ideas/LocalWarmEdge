@@ -465,7 +465,7 @@ default. README, privacy policy (Markdown + HTML), Play checklist, store listing
 
 - Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
   (SHA-256 `8B7B2882538506146B0C8EEE4D63051905F067DBBE97AE8E7B245A6600B26FF3`), copied to
-  `C:\Users\Felix\AndroidKeys\localwarmedge-v4-signed.aab`.
+  `AndroidKeys/localwarmedge-v4-signed.aab`.
 - `jarsigner -verify`: `jar verified` (self-signed upload key, expected).
 - `bundletool dump manifest`: `versionCode="4"`, `versionName="3.0.0"`,
   package `ai.host4ideas.localwarmedge`.
@@ -550,7 +550,7 @@ and separately controlled.
 - Version `3.1.0` / `versionCode 5`.
 - Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
   (SHA-256 `D2EC7AB94391D31E73EBF5CE2F6FE366C84C8A73F1A705A1551F1717B9374C38`), copied to
-  `C:\Users\Felix\AndroidKeys\localwarmedge-v5-signed.aab`.
+  `AndroidKeys/localwarmedge-v5-signed.aab`.
 - `jarsigner -verify`: `jar verified`.
 - `bundletool`: `versionCode="5"`, `versionName="3.1.0"`.
 - `lintRelease`: 0 errors / 69 warnings; `connectedDebugAndroidTest`: 6 passed.
@@ -593,7 +593,7 @@ it and asks for confirmation.
 - Version `3.2.0` / `versionCode 6`.
 - Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
   (SHA-256 `D2815D6D9A63B1B8BB0B4351E79FEEDEB1B3A25A9267EDAF0F8793E194660A0A`), copied to
-  `C:\Users\Felix\AndroidKeys\localwarmedge-v6-signed.aab`.
+  `AndroidKeys/localwarmedge-v6-signed.aab`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="6"`, `versionName="3.2.0"`.
 - `lintRelease`: 0 errors / 71 warnings; `connectedDebugAndroidTest`: 6 passed.
 - Final release APK installed on `lwe_test`; package reports `versionCode=6`, `versionName=3.2.0`.
@@ -648,7 +648,7 @@ commands without per-command prompts. Off disables the terminal entirely.
 - Version `3.3.0` / `versionCode 7`.
 - Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
   (SHA-256 `62AD90A1F891750925100A1426CF820A49327088534F2EB243B24FCDC758A589`), copied to
-  `C:\Users\Felix\AndroidKeys\localwarmedge-v7-signed.aab`.
+  `AndroidKeys/localwarmedge-v7-signed.aab`.
 - Release APK SHA-256: `9E4EACEDCD0478427340698B32EE2F8D65FF295103D176609063104B54B39A92`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="7"`, `versionName="3.3.0"`.
 - `lintRelease`: 0 errors / 77 warnings; `connectedDebugAndroidTest`: 6 passed.
@@ -683,7 +683,7 @@ notification, even though the download itself worked.
 - Version `3.3.1` / `versionCode 8`.
 - Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
   (SHA-256 `02F9D17D21C2DDF534F08119BC7E280F9A4649848482A24FE5FE12485E3E9CBC`), copied to
-  `C:\Users\Felix\AndroidKeys\localwarmedge-v8-signed.aab`.
+  `AndroidKeys/localwarmedge-v8-signed.aab`.
 - Release APK SHA-256: `6829A92DFEF5272A0D43CF39294C4684797EEC26E5BB727051779D2400FF2616`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="8"`, `versionName="3.3.1"`.
 - `lintRelease`: 0 errors / 77 warnings; `connectedDebugAndroidTest`: 6 passed.
@@ -725,7 +725,7 @@ Warm and Unload controls.
 - Version `3.4.0` / `versionCode 9`.
 - Signed AAB: `app/build/outputs/bundle/release/app-release.aab`
   (SHA-256 `7F0985DA4422835943653E81F3DA11765CDE440B23F7E367D617810BF62F8D43`), copied to
-  `C:\Users\Felix\AndroidKeys\localwarmedge-v9-signed.aab`.
+  `AndroidKeys/localwarmedge-v9-signed.aab`.
 - Release APK SHA-256: `417EA95478E6B05B04E6794FE5D0296AB91916D7DC6E93805A1D7B9545BF96C2`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="9"`, `versionName="3.4.0"`.
 - `lintRelease`: 0 errors / 78 warnings; `connectedDebugAndroidTest`: 6 passed.
@@ -738,7 +738,7 @@ Warm and Unload controls.
 - Release APK SHA-256: `67459A12E0851888B50EC2342736270884C0750F46C54C872C9CF4EA112EEDE8`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="10"`, `versionName="3.4.1"`.
 - `testDebugUnitTest`: 67 passed; `lintRelease`: 0 errors / 78 warnings.
-- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v10-signed.aab`.
+- AAB copied to `AndroidKeys/localwarmedge-v10-signed.aab`.
 - APK published as GitHub release asset; AAB kept locally for Play Console (not uploaded).
 
 ### 3.4.2 release artifacts
@@ -748,7 +748,7 @@ Warm and Unload controls.
 - Release APK SHA-256: `A05E5B6E56B27054FD38C6E6A6DFE0CDC4FCB25FCD423B7943B3448FAE9746C0`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="11"`, `versionName="3.4.2"`.
 - `testDebugUnitTest`: 67 passed; `lintRelease`: 0 errors / 78 warnings.
-- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v11-signed.aab`.
+- AAB copied to `AndroidKeys/localwarmedge-v11-signed.aab`.
 - Localized 3.4.2 release notes: en 278, es 277, fr 282, de 280 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
@@ -759,7 +759,7 @@ Warm and Unload controls.
 - Release APK SHA-256: `F247FF67B81D00BBF0EFB2C984E697B448943CBC807F95FC959ACF3F8F0EB535`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="12"`, `versionName="3.5.0"`.
 - `testDebugUnitTest`: 82 passed; `connectedDebugAndroidTest`: 6 passed; `lintRelease`: 0 errors / 77 warnings.
-- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v12-signed.aab`.
+- AAB copied to `AndroidKeys/localwarmedge-v12-signed.aab`.
 - Localized 3.5.0 release notes: en 359, es 361, fr 368, de 381 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
@@ -769,7 +769,7 @@ Warm and Unload controls.
 - Release APK SHA-256: `DE241367E83B297294A6501E798138E05A4317EA3CD9046219CE5866CBA66DDA`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="13"`, `versionName="3.5.1"`.
 - `testDebugUnitTest`: 82 passed; `lintRelease`: 0 errors / 77 warnings.
-- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v13-signed.aab`.
+- AAB copied to `AndroidKeys/localwarmedge-v13-signed.aab`.
 - Localized 3.5.1 release notes: en 277, es 300, fr 337, de 320 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
@@ -779,7 +779,7 @@ Warm and Unload controls.
 - Release APK SHA-256: `BDF9A2D9631B482DBB4442A39D454F12BF4A53AFA4C2727B5303DA31EE4CADE4`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="14"`, `versionName="3.5.2"`.
 - `testDebugUnitTest`: 88 passed; `lintRelease`: 0 errors / 76 warnings.
-- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v14-signed.aab`.
+- AAB copied to `AndroidKeys/localwarmedge-v14-signed.aab`.
 - Localized 3.5.2 release notes: en 470, es 461, fr 476, de 425 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
@@ -790,7 +790,7 @@ Warm and Unload controls.
 - Release APK SHA-256: `8358DDD60389C9C18B6E618EF769000951B00DAA2ADEFB9A60373B358397832B`.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="15"`, `versionName="3.5.3"`.
 - `testDebugUnitTest`: 88 passed; `lintRelease`: 0 errors / 76 warnings.
-- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v15-signed.aab`.
+- AAB copied to `AndroidKeys/localwarmedge-v15-signed.aab`.
 - Localized 3.5.3 release notes: en 396, es 410, fr 415, de 394 characters.
 - GitHub release assets: APK and APK-only `SHA256SUMS.txt`.
 
@@ -803,7 +803,7 @@ Warm and Unload controls.
 - `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="16"`, `versionName="3.5.4"`;
   `bundletool validate`: passed.
 - `testDebugUnitTest`: 88 passed; `lintRelease`: 0 errors / 76 warnings.
-- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v16-signed.aab`.
+- AAB copied to `AndroidKeys/localwarmedge-v16-signed.aab`.
 - Localized 3.5.4 release notes: en 272, es 335, fr 340, de 315 characters.
 - GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.5.4> with APK and
   APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256.
@@ -819,7 +819,7 @@ Warm and Unload controls.
   `bundletool validate`: passed. `apksigner`: verified with v2 scheme, upload certificate SHA-1
   `9D:B4:61:65:6F:2B:38:59:A2:84:5B:58:0C:84:56:84:75:E0:00:A6`.
 - `testDebugUnitTest`: 96 passed; `lintRelease`: 0 errors / 76 warnings.
-- AAB copied to `C:\Users\Felix\AndroidKeys\localwarmedge-v17-signed.aab`.
+- AAB copied to `AndroidKeys/localwarmedge-v17-signed.aab`.
 - Localized 3.6.0 release notes: XML-tag blocks in order en-US 472, de-DE 488, es-ES 475, fr-FR 487
   characters (all under 500).
 - GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.6.0> with APK and
