@@ -28,8 +28,9 @@ import androidx.core.net.toUri
 
 /**
  * Optional Shizuku awareness for code mode. LocalWarmEdge does not embed the Shizuku API or
- * start Shizuku: it only detects the app, opens it or its official website, and tells the coding
- * model what ADB-level capabilities Shizuku can add once the user sets up `rish` in Termux.
+ * start Shizuku: it only detects the app, opens it or its official website, and points the user
+ * and coding model at the `rish` setup from Shizuku's "Use Shizuku in terminal apps" export
+ * (see [CodeHarness.rishSetupCommand] and [CodeHarness.RISH_TEST_COMMAND]).
  */
 class ShizukuBridge(context: Context) {
     private val appContext = context.applicationContext

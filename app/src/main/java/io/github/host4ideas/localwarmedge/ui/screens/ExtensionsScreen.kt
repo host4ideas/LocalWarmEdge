@@ -127,6 +127,7 @@ fun ExtensionsScreen(
     val termuxSupportsRunCommand by viewModel.termuxSupportsRunCommand.collectAsStateWithLifecycle()
     val termuxPermissionGranted by viewModel.termuxPermissionGranted.collectAsStateWithLifecycle()
     val shizukuInstalled by viewModel.shizukuInstalled.collectAsStateWithLifecycle()
+    val shizukuTestMessage by viewModel.shizukuTestMessage.collectAsStateWithLifecycle()
     val secondaryModelPath by viewModel.secondaryModelPath.collectAsStateWithLifecycle()
     val remoteEnabled by viewModel.remoteEnabled.collectAsStateWithLifecycle()
     val extensionBusy by viewModel.extensionBusy.collectAsStateWithLifecycle()
@@ -908,6 +909,76 @@ fun ExtensionsScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "rish setup (one-time):",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                CodeHarness.rishSetupSteps().forEachIndexed { index, step ->
+                    Text(
+                        "${index + 1}. $step",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("shizuku_setup_note"),
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "rish setup command (paste into Termux)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = {
+                                    copyToClipboard(context, viewModel.shizukuSetupCommand())
+                                },
+                                modifier = Modifier.testTag("shizuku_setup_copy"),
+                            ) {
+                                Text("Copy")
+                            }
+                        }
+                        Text(
+                            viewModel.shizukuSetupCommand(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.testTag("shizuku_setup_command"),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Export rish and rish_shizuku.dex from Shizuku → \"Use Shizuku in " +
+                                "terminal apps\" → Export files → Download before running it. " +
+                                "It copies both files to \$PREFIX/bin, replaces PKG with " +
+                                "com.termux, sets chmod 700/400 and tests rish -c 'id'. " +
+                                "Approve Shizuku's prompt for Termux; success prints uid=2000(shell).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                shizukuTestMessage?.let { message ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (message.startsWith("Shizuku rish OK")) {
+                            WarmGreen
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                        modifier = Modifier.testTag("shizuku_test_message"),
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -918,6 +989,12 @@ fun ExtensionsScreen(
                         modifier = Modifier.testTag("shizuku_button"),
                     ) {
                         Text(if (shizukuInstalled) "Open Shizuku" else "Get Shizuku")
+                    }
+                    OutlinedButton(
+                        onClick = viewModel::testShizukuRish,
+                        modifier = Modifier.testTag("shizuku_test_button"),
+                    ) {
+                        Text("Test rish")
                     }
                     Text(
                         CodeHarness.SHIZUKU_URL,

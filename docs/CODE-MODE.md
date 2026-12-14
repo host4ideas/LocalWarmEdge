@@ -58,11 +58,37 @@ functionality on top of code mode, the model suggests **Shizuku** and links to:
 **<https://shizuku.rikka.app/>**
 
 Shizuku is an optional, user-managed app. The user installs it and starts it via wireless debugging
-(Android 11+) or ADB from a computer; on non-rooted phones it must be started again after each
-reboot. It exposes ADB-level access (shell user, UID 2000), not root. Once the user enables
-Shizuku's terminal-apps option and sets up `rish` in Termux (see
-<https://github.com/RikkaApps/Shizuku-API/tree/master/rish>), the coding agent can run commands as
-`rish -c '<command>'`.
+(Android 11+) or ADB from a computer (or root); on non-rooted phones it must be started again after
+each reboot. It exposes ADB-level access (shell user, UID 2000), not root.
+
+Its shell integration is provided by
+[`rish`](https://github.com/RikkaApps/Shizuku-API/tree/master/rish) and needs a one-time setup.
+LocalWarmEdge shows these steps, a **Copy** button for the setup command and a **Test rish** button
+in **Tools → Coding terminal → Shizuku (optional)**:
+
+1. Start Shizuku.
+2. In Shizuku open **Use Shizuku in terminal apps → Export files** and choose **Download**. Shizuku
+   exports `rish` (a shell wrapper) and `rish_shizuku.dex`.
+3. Paste the rish setup command into Termux:
+
+   ```bash
+   cp "$HOME/storage/shared/Download/rish" "$HOME/storage/shared/Download/rish_shizuku.dex" "$PREFIX/bin/" && sed -i 's/PKG/com.termux/g' "$PREFIX/bin/rish" && chmod 700 "$PREFIX/bin/rish" && chmod 400 "$PREFIX/bin/rish_shizuku.dex" && hash -r && rish -c 'id'
+   ```
+
+   It copies both files into `$PREFIX/bin`, replaces the exported `rish` placeholder
+   `RISH_APPLICATION_ID="PKG"` with `com.termux`, makes `rish` executable and `rish_shizuku.dex`
+   read-only (Android 14+ refuses writable DEX files), refreshes PATH and runs `rish -c 'id'`.
+4. On first run Shizuku asks to authorize Termux; choose **Allow all the time**. Success prints
+   `uid=2000(shell)`.
+5. **Test rish** in Tools runs `command -v rish` and `rish -c 'id'` through Termux:
+   - `rish is not installed in Termux PATH` → export/setup steps above were not completed.
+   - `RISH_APPLICATION_ID` error → `PKG` was not replaced; re-run Copy rish setup.
+   - permission/denied error → authorize Termux in Shizuku and make sure Shizuku is running.
+   - `uid=2000(shell)` → rish works.
+
+`rish` starts in `/` with `/system/bin/sh` and does not inherit Termux's PATH (under ADB,
+`RISH_PRESERVE_ENV` defaults to 0), so the coding agent uses absolute paths such as
+`/storage/emulated/0/...`. With rish ready it can run `rish -c '<command>'`.
 
 Capabilities it adds (as listed in the app):
 
@@ -80,8 +106,9 @@ Limits:
   destructive commands even when they are wrapped in `rish -c`.
 - LocalWarmEdge never installs, starts or silently drives Shizuku. It only detects the Shizuku
   package (`moe.shizuku.privileged.api`), opens the app or website from **Tools → Coding terminal →
-  Shizuku (optional)**, and passes the detected status to the model prompt. If Shizuku is missing,
-  the model finishes the Termux-only work and explains the next steps.
+  Shizuku (optional)**, copies the rish setup command, runs the **Test rish** probe through
+  `TermuxBridge`, and passes the detected status to the model prompt. If Shizuku or rish is
+  missing, the model finishes the Termux-only work and explains the next steps.
 
 ## Quick start task chips
 

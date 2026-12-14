@@ -56,6 +56,53 @@ class CodeHarnessTest {
         assertTrue(prompt.contains("pm grant"))
         assertTrue(prompt.contains("not root"))
         assertTrue(prompt.contains("Shizuku is not detected on this device."))
+        assertTrue(prompt.contains("Use Shizuku in terminal apps"))
+        assertTrue(prompt.contains("rish_shizuku.dex"))
+        assertTrue(prompt.contains("uid=2000"))
+    }
+
+    @Test
+    fun rishSetupCommandCopiesEditsPermissionsAndTests() {
+        val command = CodeHarness.rishSetupCommand()
+        assertTrue(command.contains("\$HOME/storage/shared/Download/rish"))
+        assertTrue(command.contains("rish_shizuku.dex"))
+        assertTrue(command.contains("\$PREFIX/bin/"))
+        assertTrue(command.contains("sed -i 's/PKG/com.termux/g'"))
+        assertTrue(command.contains("chmod 700"))
+        assertTrue(command.contains("chmod 400"))
+        assertTrue(command.contains("rish -c 'id'"))
+    }
+
+    @Test
+    fun rishSetupStepsAndVerdictCoverSetupAndFailures() {
+        val steps = CodeHarness.rishSetupSteps()
+        assertTrue(steps.size >= 4)
+        assertTrue(steps.any { it.contains("Use Shizuku in terminal apps") })
+        assertTrue(steps.any { it.contains("Export files") })
+        assertTrue(steps.any { it.contains("uid=2000") })
+        assertTrue(CodeHarness.RISH_TEST_COMMAND.contains("LWE_RISH_MISSING"))
+        assertTrue(CodeHarness.RISH_TEST_COMMAND.contains("rish -c 'id'"))
+
+        val ok = CodeHarness.rishTestVerdict(
+            TerminalRunResult(exitCode = 0, output = "uid=2000(shell) gid=2000(shell)"),
+        )
+        assertTrue(ok.startsWith("Shizuku rish OK:"))
+        assertTrue(ok.contains("uid=2000"))
+
+        val missing = CodeHarness.rishTestVerdict(
+            TerminalRunResult(exitCode = 3, output = "LWE_RISH_MISSING"),
+        )
+        assertTrue(missing.contains("not installed"))
+        assertTrue(missing.contains("Export files"))
+
+        val placeholder = CodeHarness.rishTestVerdict(
+            TerminalRunResult(
+                exitCode = 1,
+                output = "RISH_APPLICATION_ID is not set or invalid",
+            ),
+        )
+        assertTrue(placeholder.contains("Shizuku rish failed"))
+        assertTrue(placeholder.contains("PKG"))
     }
 
     @Test

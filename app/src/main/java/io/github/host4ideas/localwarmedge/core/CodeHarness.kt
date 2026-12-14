@@ -133,8 +133,9 @@ object CodeHarness {
             id = "shizuku",
             title = "Shizuku (optional)",
             detail = if (shizukuInstalled) {
-                "Detected on this device. Once Shizuku is running and rish is set up in Termux, " +
-                    "ADB-level commands can run through rish -c '<command>'."
+                "Detected on this device. Export rish from Shizuku -> Use Shizuku in terminal " +
+                    "apps, run Copy rish setup in Termux, then ADB-level commands can run through " +
+                    "rish -c '<command>'."
             } else {
                 "Optional ADB-level shell for advanced Android commands. Install and start it " +
                     "yourself from $SHIZUKU_URL; LocalWarmEdge only suggests it."
@@ -142,6 +143,55 @@ object CodeHarness {
             requiresUserSetup = true,
         ),
     )
+
+    /** One-time command to paste into Termux after exporting rish from Shizuku. */
+    fun rishSetupCommand(exportDir: String = "\$HOME/storage/shared/Download"): String =
+        "cp \"$exportDir/rish\" \"$exportDir/rish_shizuku.dex\" \"\$PREFIX/bin/\" && " +
+            "sed -i 's/PKG/com.termux/g' \"\$PREFIX/bin/rish\" && " +
+            "chmod 700 \"\$PREFIX/bin/rish\" && " +
+            "chmod 400 \"\$PREFIX/bin/rish_shizuku.dex\" && " +
+            "hash -r && rish -c 'id'"
+
+    /** Termux command used by the Tools card's Test rish button. */
+    const val RISH_TEST_COMMAND =
+        "command -v rish >/dev/null 2>&1 || { echo LWE_RISH_MISSING; exit 3; }; " +
+            "rish -c 'id' 2>&1"
+
+    /** Exact Shizuku + rish setup steps shared by the UI, prompts, skill and docs. */
+    fun rishSetupSteps(): List<String> = listOf(
+        "Start Shizuku ($SHIZUKU_URL): wireless debugging on Android 11+, ADB from a PC, or root.",
+        "In Shizuku open \"Use Shizuku in terminal apps\" -> Export files -> choose Download. " +
+            "Two files are exported: rish and rish_shizuku.dex.",
+        "In Termux paste Copy rish setup (Tools -> Shizuku). It copies both files to " +
+            "\$PREFIX/bin, replaces PKG with com.termux, sets chmod 700 on rish and chmod 400 on " +
+            "rish_shizuku.dex, then runs rish -c 'id'.",
+        "Approve Shizuku's permission prompt for Termux. Success prints uid=2000(shell).",
+        "Tap Test rish in Tools. If it fails: keep both files together, keep rish_shizuku.dex " +
+            "read-only on Android 14+, make sure Shizuku is running and Termux is authorized.",
+    )
+
+    /** Turns the Test rish result into a short actionable status for the Tools card. */
+    fun rishTestVerdict(result: TerminalRunResult): String {
+        if (result.error != null) return "Shizuku rish error: ${result.error}"
+        val output = result.output.trim()
+        if (output.contains("LWE_RISH_MISSING")) {
+            return "rish is not installed in Termux PATH. In Shizuku open \"Use Shizuku in " +
+                "terminal apps\" -> Export files to Download, then run Copy rish setup in Termux."
+        }
+        if (result.exitCode == 0 && output.contains("uid=2000")) {
+            val uidLine = output.lineSequence().firstOrNull { it.contains("uid=2000") }
+                ?.trim().orEmpty()
+            return "Shizuku rish OK: $uidLine"
+        }
+        return buildString {
+            append("Shizuku rish failed")
+            if (result.exitCode != null) append(" (exit ${result.exitCode})")
+            if (output.isNotBlank()) append(": ${output.take(300)}")
+            append(". Check: Shizuku service is running; Termux is authorized in Shizuku; PKG was ")
+            append("replaced with com.termux (Copy rish setup); rish_shizuku.dex is read-only and ")
+            append("next to rish on Android 14+.")
+        }
+    }
 
     /** Capabilities Shizuku adds once the user has installed, started and connected it to Termux. */
     fun shizukuCapabilities(): List<String> = listOf(
@@ -219,8 +269,16 @@ object CodeHarness {
         appendLine("  system services, run an ADB-level command), tell the user Shizuku can provide")
         appendLine("  them and share this link: $SHIZUKU_URL")
         appendLine("- Shizuku is user-installed and user-started (wireless debugging on Android 11+ or")
-        appendLine("  ADB from a computer). With rish set up in Termux (Shizuku's terminal-apps")
-        appendLine("  option), run ADB-level commands as: rish -c '<command>'")
+        appendLine("  ADB from a computer). The shell integration needs a one-time rish setup:")
+        rishSetupSteps().forEachIndexed { index, step ->
+            appendLine("  ${index + 1}. $step")
+        }
+        appendLine("  The copyable command is Tools -> Coding terminal -> Shizuku -> Copy rish setup;")
+        appendLine("  it runs: ${rishSetupCommand()}")
+        appendLine("- With rish ready, run ADB-level commands as: rish -c '<command>'")
+        appendLine("  rish uses /system/bin/sh from / and does not inherit Termux's PATH, so use")
+        appendLine("  absolute paths (for example /storage/emulated/0/...). Its exit code is the")
+        appendLine("  remote command's exit code.")
         appendLine("  Capabilities:")
         shizukuCapabilities().forEach { appendLine("  - $it") }
         appendLine("  Limits: ${shizukuLimits()}")
@@ -229,8 +287,11 @@ object CodeHarness {
         appendLine("  the link above.")
         appendLine("- ${shizukuStatus(context.shizukuInstalled)}")
         if (context.shizukuInstalled) {
-            appendLine("  If you use it, first check `command -v rish`; rish starts outside the project")
-            appendLine("  folder and without Termux's PATH, so use absolute paths in rish commands.")
+            appendLine("  If you use it, first check `command -v rish` and `rish -c 'id'` (expect")
+            appendLine("  uid=2000). If rish is missing, PKG was not replaced, Termux is not authorized,")
+            appendLine("  or Shizuku is not running, do not retry blindly: explain which setup step is")
+            appendLine("  missing (Export files -> Download, Copy rish setup, approve Shizuku prompt,")
+            appendLine("  start Shizuku) and fall back to Termux-only work.")
         }
         appendLine()
         appendLine("## Finishing")
@@ -274,15 +335,22 @@ object CodeHarness {
         appendLine("- Output only one $marker line per reply, or a final summary without it.")
         if (context.shizukuInstalled) {
             appendLine("- Advanced Android commands (install APKs, pm/am, settings) need ADB-level")
-            appendLine("  access. ${shizukuStatus(true)} Shizuku ($SHIZUKU_URL)")
-            appendLine("  can run them: check `command -v rish` and use `rish -c '<command>'` with")
-            appendLine("  absolute paths after explaining the command.")
+            appendLine("  access. ${shizukuStatus(true)} Shizuku ($SHIZUKU_URL) can run them via")
+            appendLine("  `rish -c '<command>'` after the user starts Shizuku, exports rish and")
+            appendLine("  rish_shizuku.dex from \"Use Shizuku in terminal apps\" into Download, and runs")
+            appendLine("  Copy rish setup in Tools -> Shizuku (copies to \$PREFIX/bin, replaces PKG with")
+            appendLine("  com.termux, chmod 700/400, runs `rish -c 'id'`). Approve Shizuku's Termux")
+            appendLine("  permission prompt; success prints uid=2000(shell). Check `command -v rish`")
+            appendLine("  and `rish -c 'id'` first; use absolute paths with rish. If missing/failing,")
+            appendLine("  explain the missing step and fall back to Termux-only work; never install")
+            appendLine("  Shizuku or rish yourself.")
         } else {
             appendLine("- Advanced Android commands (install APKs, pm/am, settings) are not possible in")
-            appendLine("  Termux alone. Tell the user Shizuku can provide ADB-level access:")
-            appendLine("  $SHIZUKU_URL (optional, user-installed; in Termux use `rish -c '<command>'` once")
-            appendLine("  enabled). Never install it yourself.")
-            appendLine("  ${shizukuStatus(false)}")
+            appendLine("  Termux alone. Tell the user Shizuku ($SHIZUKU_URL) can provide ADB-level")
+            appendLine("  access: install/start Shizuku, export rish + rish_shizuku.dex from \"Use")
+            appendLine("  Shizuku in terminal apps\" to Download, run Copy rish setup in Tools -> Shizuku,")
+            appendLine("  approve Shizuku's prompt, then `rish -c '<command>'` works (check `rish -c 'id'`")
+            appendLine("  prints uid=2000). Never install it yourself. ${shizukuStatus(false)}")
         }
     }
 }

@@ -2,7 +2,7 @@
 id: code-mode
 name: Android code mode
 description: Plan small Android projects with Termux and know when to suggest Shizuku.
-version: 2
+version: 3
 ---
 
 # Android code mode
@@ -51,21 +51,32 @@ Test again. Never tell the user to use su/sudo for setup.
   `curl` in the next reply. Never leave a server bound publicly.
 - Keep answers small and concrete: exact file names, exact commands, and one quick verification step.
 
-## When to suggest Shizuku
+## Shizuku and rish setup
 
 - Termux runs as its own Android app and cannot install APKs into Android, change system settings
   or run `pm`, `am`, `settings` or `cmd` as the ADB shell user.
 - For those advanced tasks, suggest Shizuku and share its official link: https://shizuku.rikka.app/
-- Shizuku is optional and user-managed. The user installs it and starts it with wireless debugging
-  (Android 11+) or ADB from a computer. It provides ADB-level access (shell user, UID 2000), not
-  root. With Shizuku's terminal-apps option and `rish` set up in Termux, commands such as
-  `rish -c '<command>'` run with those privileges.
+- Shizuku is optional and user-managed. It provides ADB-level access (shell user, UID 2000), not
+  root. LocalWarmEdge never installs or starts Shizuku for the user.
+- Shizuku's shell integration needs a one-time rish setup in Termux:
+  1. Install Shizuku and start its service (wireless debugging on Android 11+, ADB from a PC, or root).
+  2. In Shizuku open "Use Shizuku in terminal apps" -> Export files -> choose Download. This creates
+     `rish` and `rish_shizuku.dex`.
+  3. In Termux paste the Copy rish setup command from Tools -> Shizuku:
+     `cp "$HOME/storage/shared/Download/rish" "$HOME/storage/shared/Download/rish_shizuku.dex" "$PREFIX/bin/" && sed -i 's/PKG/com.termux/g' "$PREFIX/bin/rish" && chmod 700 "$PREFIX/bin/rish" && chmod 400 "$PREFIX/bin/rish_shizuku.dex" && hash -r && rish -c 'id'`
+  4. Approve Shizuku's permission prompt for Termux (Allow all the time). Success prints
+     `uid=2000(shell)`.
+  5. Tap Test rish in Tools -> Coding terminal.
+- rish troubleshooting: `rish` must be in PATH; both files must stay in the same folder;
+  `rish_shizuku.dex` must be read-only (`chmod 400`) on Android 14+; `PKG` must be replaced with
+  `com.termux` (or export `RISH_APPLICATION_ID=com.termux`); Shizuku service must be running;
+  authorize Termux in Shizuku. rish starts in `/` with `/system/bin/sh`, so use absolute paths.
 - Capabilities include installing APKs (`pm install`), granting permissions (`pm grant`), app ops,
   `am` app control, `dumpsys`/`cmd` inspection and `settings put`. Limits: no root, no access to
   other apps' private data or system partitions, and Shizuku must be restarted after reboot on
-  non-rooted phones. LocalWarmEdge never installs or starts Shizuku for the user.
-- If Shizuku is not available, finish the Termux-only parts and explain the missing step with the
-  link instead of trying `su` or `sudo`.
+  non-rooted phones.
+- If Shizuku or rish is not available, finish the Termux-only parts and explain the missing setup
+  step with the link instead of trying `su` or `sudo`.
 
 ## Rules for chat answers
 

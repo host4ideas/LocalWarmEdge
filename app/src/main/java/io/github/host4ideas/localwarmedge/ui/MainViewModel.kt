@@ -22,6 +22,7 @@
  */
 package io.github.host4ideas.localwarmedge.ui
 
+import android.annotation.SuppressLint
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -116,6 +117,11 @@ private data class SkillExpansion(
 
 private const val DEVICE_ACTIONS_SKILL = "device-actions"
 
+// Fallback working directory for the rish test when no project folder is selected. Termux's home
+// path is fixed by Termux's own package, not by LocalWarmEdge.
+@SuppressLint("SdCardPath")
+private const val TERMUX_HOME = "/data/data/com.termux/files/home"
+
 data class DownloadUi(
     val running: Boolean = false,
     val progress: Int = -1,
@@ -177,6 +183,9 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
 
     private val _shizukuInstalled = MutableStateFlow(container.shizukuBridge.isInstalled())
     val shizukuInstalled: StateFlow<Boolean> = _shizukuInstalled.asStateFlow()
+
+    private val _shizukuTestMessage = MutableStateFlow<String?>(null)
+    val shizukuTestMessage: StateFlow<String?> = _shizukuTestMessage.asStateFlow()
 
     private val _pendingCodingTask = MutableStateFlow<String?>(null)
     val pendingCodingTask: StateFlow<String?> = _pendingCodingTask.asStateFlow()
@@ -768,6 +777,44 @@ class MainViewModel(private val app: LocalWarmEdgeApp) : ViewModel() {
     fun openShizuku() {
         if (!container.shizukuBridge.open()) {
             _uiMessages.tryEmit("Could not open Shizuku. Visit ${CodeHarness.SHIZUKU_URL}")
+        }
+    }
+
+    fun shizukuSetupCommand(): String = CodeHarness.rishSetupCommand()
+
+    fun testShizukuRish() {
+        refreshTermux()
+        val problem = when {
+            !container.termuxBridge.isAvailable() ->
+                "Termux is not installed. Configure Termux first."
+            !container.termuxBridge.supportsRunCommand() -> TermuxBridge.UNSUPPORTED_BUILD_ERROR
+            !container.termuxBridge.hasRunPermission() -> termuxPermissionHint()
+            else -> null
+        }
+        if (problem != null) {
+            val message = "Shizuku rish: $problem"
+            _shizukuTestMessage.value = message
+            _uiMessages.tryEmit(message)
+            return
+        }
+        viewModelScope.launch {
+            _shizukuTestMessage.value = "Testing Shizuku rish…"
+            _uiMessages.tryEmit("Testing Shizuku rish…")
+            val project = currentTerminalProject() ?: TerminalProject(
+                treeUri = "",
+                path = TERMUX_HOME,
+                displayName = "Termux home",
+            )
+            val result = withContext(Dispatchers.IO) {
+                container.termuxBridge.run(
+                    project = project,
+                    command = CodeHarness.RISH_TEST_COMMAND,
+                    timeoutMs = 60_000L,
+                )
+            }
+            val message = CodeHarness.rishTestVerdict(result)
+            _shizukuTestMessage.value = message
+            _uiMessages.tryEmit(message)
         }
     }
 
