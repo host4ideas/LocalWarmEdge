@@ -1,8 +1,12 @@
 /*
+ * Copyright 2026 host4ideas (https://github.com/host4ideas)
  * Copyright 2026 LocalWarmEdge contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * This file is part of LocalWarmEdge.
+ * This file is part of LocalWarmEdge by host4ideas.
+ * Project: https://github.com/host4ideas/LocalWarmEdge
+ *
+ * Additional attribution terms under GNU AGPL v3 section 7(b): see NOTICE.
  *
  * LocalWarmEdge is free software: you can redistribute it and/or modify it
  * under the terms of the GNU Affero General Public License as published by

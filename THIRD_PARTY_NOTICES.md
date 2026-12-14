@@ -1,7 +1,8 @@
 # Third-party notices
 
 LocalWarmEdge is licensed under the GNU Affero General Public License v3.0
-(AGPL-3.0-only). It depends on the following open-source projects and runtime
+(AGPL-3.0-only) with an attribution additional term under section 7(b) (see
+[NOTICE](NOTICE)). It depends on the following open-source projects and runtime
 components. Model weights are **not** distributed with this app; each model has its
 own license on its model card.
 

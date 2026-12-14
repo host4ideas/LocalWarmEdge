@@ -26,3 +26,20 @@ permission.
 AGPL-3.0 keeps the project open when it is modified and offered as a network service.
 It also ensures that distributed modifications remain free software. The full license
 text is in [LICENSE](LICENSE).
+
+## Attribution additional term — 2026-12-14
+
+LocalWarmEdge remains under **AGPL-3.0-only**. Under section 7(b) of the GNU Affero
+General Public License v3, the copyright holder adds an attribution requirement for
+the current source tree and releases published after 3.6.0: preserve and display
+
+**LocalWarmEdge by host4ideas — https://github.com/host4ideas/LocalWarmEdge**
+
+in source and license notices, accompanying documentation, and a reasonably visible
+About, Credits or equivalent notices screen in interactive user interfaces. The full
+term is in [NOTICE](NOTICE).
+
+Copies and releases already published up to and including 3.6.0 remain under the
+license terms they were published with; this additional term does not revoke rights
+already granted for those copies. Releases before 3.4.1 remain Apache-2.0 as
+explained above.

@@ -1,8 +1,12 @@
 /*
+ * Copyright 2026 host4ideas (https://github.com/host4ideas)
  * Copyright 2026 LocalWarmEdge contributors
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * This file is part of LocalWarmEdge.
+ * This file is part of LocalWarmEdge by host4ideas.
+ * Project: https://github.com/host4ideas/LocalWarmEdge
+ *
+ * Additional attribution terms under GNU AGPL v3 section 7(b): see NOTICE.
  *
  * LocalWarmEdge is free software: you can redistribute it and/or modify it
  * under the terms of the GNU Affero General Public License as published by
@@ -597,8 +601,18 @@ fun SettingsScreen(viewModel: MainViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "LocalWarmEdge by host4ideas — https://github.com/host4ideas/LocalWarmEdge",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("about_attribution"),
+                    )
                     Spacer(Modifier.height(10.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         OutlinedButton(
                             onClick = {
                                 openUrl(context, "https://github.com/host4ideas/LocalWarmEdge")
@@ -607,6 +621,19 @@ fun SettingsScreen(viewModel: MainViewModel) {
                             Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Source")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                openUrl(
+                                    context,
+                                    "https://github.com/host4ideas/LocalWarmEdge/blob/main/NOTICE",
+                                )
+                            },
+                            modifier = Modifier.testTag("license_notice_button"),
+                        ) {
+                            Icon(Icons.Rounded.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("License & notices")
                         }
                         OutlinedButton(
                             onClick = {

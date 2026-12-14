@@ -553,8 +553,18 @@ LocalWarmEdge is free and open source. If it saves you time, you can
 
 ## License
 
-Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)**. See
-[LICENSE](LICENSE) and the [license-change notice](LICENSE-CHANGE.md).
+Licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0-only)** with an **attribution
+additional term** under AGPL v3 section 7(b). See [LICENSE](LICENSE), [NOTICE](NOTICE) and the
+[license-change notice](LICENSE-CHANGE.md).
+
+Any distribution, modified version or work that incorporates a substantial portion of the code must
+preserve and display:
+
+**LocalWarmEdge by host4ideas — https://github.com/host4ideas/LocalWarmEdge**
+
+in source/license notices, accompanying documentation, and a visible About or Credits screen in
+interactive user interfaces. This attribution term applies to the current source tree and releases
+after 3.6.0; earlier releases keep the license terms they were published with.
 
 You may use, modify and distribute the code under AGPL-3.0-only. If you run a modified version as a
 network service, the AGPL requires you to offer the corresponding source to its users. Model weights

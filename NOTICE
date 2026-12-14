@@ -1,0 +1,39 @@
+LocalWarmEdge
+Copyright (C) 2026 host4ideas (https://github.com/host4ideas)
+Project: https://github.com/host4ideas/LocalWarmEdge
+
+LocalWarmEdge is licensed under the GNU Affero General Public License,
+version 3 (AGPL-3.0-only). See the LICENSE file for the full license text.
+
+ATTRIBUTION ADDITIONAL TERM (GNU AGPL v3, section 7(b))
+--------------------------------------------------------
+
+As permitted by section 7(b) of the GNU Affero General Public License v3,
+the copyright holder adds the following attribution requirement for
+LocalWarmEdge and for any modified version or work that incorporates a
+substantial portion of it:
+
+You must preserve and display the attribution
+
+    LocalWarmEdge by host4ideas — https://github.com/host4ideas/LocalWarmEdge
+
+in the following places:
+
+1. Source files and copyright or license notices of the work or derivative.
+2. Accompanying documentation, such as a README or NOTICE file.
+3. For interactive user interfaces (including APK/AAB applications and web
+   interfaces), a reasonably visible About, Credits or equivalent notices
+   screen.
+
+Do not remove, obscure or replace this attribution with a different name or
+URL.
+
+This additional term is limited to preserving the attribution above. It does
+not restrict commercial use, modification or redistribution, and it does not
+limit any rights granted by AGPL-3.0-only.
+
+This attribution term applies to the current source tree and to releases
+published after LocalWarmEdge 3.6.0. Releases up to and including 3.6.0
+remain under the AGPL-3.0-only terms they were published with; releases
+before 3.4.1 remain available under Apache-2.0 as described in
+LICENSE-CHANGE.md.
