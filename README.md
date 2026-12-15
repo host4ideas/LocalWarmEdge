@@ -250,15 +250,36 @@ The debug build uses the application id suffix `.debug`; release builds use
 
 ### Release signing
 
-Copy `keystore.properties.example` to `keystore.properties` (git-ignored), point `storeFile` at a
-keystore **outside the repository**, and fill in your own passwords. Then:
+Release signing credentials live in **Azure Key Vault** (resource group `localwarmedge-signing-rg`,
+vault `localwarmedge-signing-kv`):
 
-```bash
-./gradlew :app:bundleRelease
+| Secret | Content |
+| --- | --- |
+| `localwarmedge-upload-keystore` | Base64-encoded upload keystore (JKS) |
+| `localwarmedge-upload-password` | Keystore and key password |
+| `localwarmedge-upload-alias` | Key alias (`localwarmedge-upload`) |
+
+Sign in with `az login` (or provide `AZURE_TENANT_ID` / `AZURE_CLIENT_ID` /
+`AZURE_CLIENT_SECRET` for a service principal) and build with:
+
+```powershell
+.\scripts\build-release-azure.ps1
+# or pass Gradle tasks explicitly:
+.\scripts\build-release-azure.ps1 testDebugUnitTest bundleRelease assembleRelease
 ```
 
-Without those values the AAB is unsigned, which is fine for local verification but cannot be uploaded
-to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/upload flow.
+The script reads the three secrets with `az keyvault secret show`, decodes the keystore into
+`%USERPROFILE%\.localwarmedge\azure\localwarmedge-upload.jks`, exports the
+`LWE_KEYSTORE_PATH` / `LWE_KEYSTORE_PASSWORD` / `LWE_KEY_ALIAS` / `LWE_KEY_PASSWORD` variables for
+that Gradle process and runs Gradle. `keystore.properties` only holds the non-secret
+`azureKeyVault=<name>` pointer.
+
+The legacy local fallback still works without Azure: copy `keystore.properties.example` to
+`keystore.properties` (git-ignored), point `storeFile` at a keystore **outside the repository** and
+fill in `storePassword`, `keyAlias` and `keyPassword`, then run `./gradlew :app:bundleRelease`.
+Without any signing configuration the AAB is unsigned, which is fine for local verification but
+cannot be uploaded to Play. See [docs/PLAY_STORE.md](docs/PLAY_STORE.md) for the full signing/upload
+flow.
 
 ### First run
 

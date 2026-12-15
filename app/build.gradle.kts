@@ -15,7 +15,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Release signing is opt-in. Secrets live in the ignored keystore.properties file or CI env vars.
+// Release signing is opt-in. Secrets live in Azure Key Vault (loaded by
+// scripts/build-release-azure.ps1), or in the ignored keystore.properties file / CI env vars.
 val keystorePropertiesFile = rootProject.file("keystore.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {

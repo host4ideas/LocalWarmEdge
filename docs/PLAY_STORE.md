@@ -35,19 +35,44 @@ keytool -genkeypair -v \
   -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-- Store `upload-keystore.jks` **outside** the repository and back it up in a password manager or
-  hardware-backed secret store.
+- Store `upload-keystore.jks` **outside** the repository and back it up in Azure Key Vault (see
+  below) or another secret store.
 - Never commit the `.jks`, its password, or `keystore.properties`.
-- The `keystore.properties.example` file documents the expected keys. Copy it locally:
+
+### Recommended: Azure Key Vault
+
+The release upload key is stored in Azure Key Vault (`localwarmedge-signing-kv` in resource group
+`localwarmedge-signing-rg`, region `westeurope`, RBAC authorization):
+
+| Secret | Content |
+| --- | --- |
+| `localwarmedge-upload-keystore` | Base64-encoded upload keystore (JKS) |
+| `localwarmedge-upload-password` | Keystore and key password |
+| `localwarmedge-upload-alias` | `localwarmedge-upload` |
+
+Grant the build identity **Key Vault Secrets User** (or **Key Vault Secrets Officer** if it must
+also rotate secrets) on the vault. Put only the non-secret vault pointer in the ignored
+`keystore.properties`:
 
 ```properties
-storeFile=/absolute/path/outside/repo/upload-keystore.jks
-storePassword=…
-keyAlias=localwarmedge-upload
-keyPassword=…
+azureKeyVault=localwarmedge-signing-kv
 ```
 
-The Gradle build reads `keystore.properties` or these CI environment variables:
+Then build with the wrapper script after `az login` (or set `AZURE_TENANT_ID`,
+`AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` for a service principal):
+
+```powershell
+.\scripts\build-release-azure.ps1 :app:bundleRelease
+```
+
+`scripts/build-release-azure.ps1` reads the secrets with `az keyvault secret show`, decodes the
+keystore into `%USERPROFILE%\.localwarmedge\azure\localwarmedge-upload.jks`, and passes the
+credentials to Gradle only through the environment variables below. No password is stored in
+`keystore.properties` or the repository.
+
+### Legacy local fallback / CI environment variables
+
+The Gradle build reads `keystore.properties` (ignored) or these environment variables:
 
 | Environment variable | Value |
 | --- | --- |
@@ -56,8 +81,10 @@ The Gradle build reads `keystore.properties` or these CI environment variables:
 | `LWE_KEY_ALIAS` | `localwarmedge-upload` |
 | `LWE_KEY_PASSWORD` | Key password |
 
-If none are present, `bundleRelease` still builds but is **unsigned** — expected for local
-experimentation, not for upload.
+The `keystore.properties.example` file documents both the Azure Key Vault pointer and the local
+fallback keys (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). If none are present,
+`bundleRelease` still builds but is **unsigned** — expected for local experimentation, not for
+upload.
 
 ### Enroll in Play App Signing
 
@@ -85,8 +112,9 @@ The signed AAB is at:
 app/build/outputs/bundle/release/app-release.aab
 ```
 
-If signing is missing, the file may be `app-release-unsigned.aab` or unsigned. Recheck
-`keystore.properties`.
+If signing is missing, the file may be `app-release-unsigned.aab` or unsigned. Recheck Azure
+Key Vault access (`az login`, vault secrets, `scripts/build-release-azure.ps1`) or the legacy
+`keystore.properties` signing values.
 
 Release builds pin NDK `27.1.12297006` and set `ndk.debugSymbolLevel = "FULL"`, so AGP embeds
 native symbols under `BUNDLE-METADATA/com.android.tools.build.debugsymbols/` in the AAB. This
