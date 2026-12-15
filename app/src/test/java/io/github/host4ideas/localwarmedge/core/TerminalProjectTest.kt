@@ -89,6 +89,58 @@ class TerminalProjectTest {
     }
 
     @Test
+    fun codingProtocolParsesHeredocAndFencedMultiLineCommands() {
+        val heredoc = """
+            [[RUN]] cat > hello.sh <<'EOF'
+            #!/data/data/com.termux/files/usr/bin/bash
+            echo "Hello"
+            EOF
+        """.trimIndent()
+        assertEquals(
+            "cat > hello.sh <<'EOF'\n#!/data/data/com.termux/files/usr/bin/bash\n" +
+                "echo \"Hello\"\nEOF",
+            CodingProtocol.parseCommand(heredoc),
+        )
+
+        val fencedAfterMarker = """
+            [[RUN]]
+            ```bash
+            cat > hello.sh <<'EOF'
+            #!/data/data/com.termux/files/usr/bin/bash
+            echo "Hello"
+            EOF
+            ```
+        """.trimIndent()
+        assertEquals(
+            "cat > hello.sh <<'EOF'\n#!/data/data/com.termux/files/usr/bin/bash\n" +
+                "echo \"Hello\"\nEOF",
+            CodingProtocol.parseCommand(fencedAfterMarker),
+        )
+
+        val markedInsideFence = """
+            ```bash
+            [[RUN]] cat > x.sh <<'EOF'
+            echo hi
+            EOF
+            ```
+        """.trimIndent()
+        assertEquals("cat > x.sh <<'EOF'\necho hi\nEOF", CodingProtocol.parseCommand(markedInsideFence))
+
+        assertEquals(
+            "ls -la",
+            CodingProtocol.parseCommand("```bash\n[[RUN]] ls -la\n```"),
+        )
+        assertEquals(
+            "pm list packages",
+            CodingProtocol.parseShizukuCommand("```\n[[SHIZUKU]] pm list packages\n```"),
+        )
+        assertEquals(
+            "echo ok",
+            CodingProtocol.parseCommand("[[RUN]] echo ok\n[[RUN]] ls\nthanks"),
+        )
+    }
+
+    @Test
     fun localCodingPromptRequiresOneMarkerAndFreshShells() {
         val prompt = CodingProtocol.localSystemPrompt(
             TerminalProject("content://tree", "/storage/emulated/0/Documents/App", "App"),

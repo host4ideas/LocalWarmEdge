@@ -236,7 +236,7 @@ class ExtensionsStore(context: Context) {
         private const val KEY_REMOTE = "remote_endpoint"
         private const val KEY_SEEDED_BUNDLED = "seeded_bundled_skills"
         private const val KEY_SEEDED_BUNDLED_VERSION = "seeded_bundled_skills_version"
-        private const val BUNDLED_SKILLS_VERSION = 5
+        private const val BUNDLED_SKILLS_VERSION = 6
         private val BUNDLED_SKILLS = listOf(
             "device-actions" to "skills/device-actions.md",
             "code-mode" to "skills/code-mode.md",

@@ -2,7 +2,7 @@
 id: code-mode
 name: Android code mode
 description: Plan small Android projects with Termux and know when to suggest Shizuku.
-version: 4
+version: 5
 ---
 
 # Android code mode
@@ -13,10 +13,18 @@ You help the user build small projects on an Android phone with LocalWarmEdge.
 
 - In Chat, the user runs `/code <task>` to start the coding agent. Tools -> Coding terminal must
   be set to Ask (one approval per task) or Auto.
-- The agent works in the Termux project folder the user selected. It proposes exactly one shell
-  command per reply as `[[RUN]] <command>`, then the app returns stdout, stderr and the exit code.
+- The agent works in the Termux project folder the user selected and can really execute commands.
+  It proposes one shell command per reply as `[[RUN]] <command>`, then the app returns stdout,
+  stderr and the exit code. It must not claim it cannot run commands or only print a script.
+  For a script or file, use a heredoc in one reply:
+  `[[RUN]] cat > hello.sh <<'EOF'` followed by the script lines and `EOF`; a fenced shell block
+  after a bare `[[RUN]]` line also works.
 - Every command starts in a fresh Termux bash shell. Work inside the project folder; use `&&` or
   `cd` in one command. There is no root, `sudo` or `su`, and destructive Android commands are blocked.
+- Termux has no `adb` binary. When the user says "use adb", "adb shell" or asks for Android
+  ADB-level actions (install APK, grant permission, `pm`, `am`, `settings`, `cmd`, `appops`), the
+  agent maps that to `[[SHIZUKU]] <command>` WITHOUT an `adb shell` prefix when LocalWarmEdge is
+  authorized in Shizuku (example: `[[SHIZUKU]] pm list packages`).
 - The selected on-device model or configured remote endpoint plans the task. The app unloads the
   warm chat model while local `/code` runs so only one model fits in RAM.
 - One-tap quick start chips in Chat and Tools -> Coding terminal prefill `/code` tasks, including
@@ -62,16 +70,21 @@ Test again. Never tell the user to use su/sudo for setup.
   installs Shizuku, starts its service, opens Tools -> Shizuku -> "Grant Shizuku access" and
   approves LocalWarmEdge in Shizuku (Authorized apps / App management), `/code` can run:
   `[[SHIZUKU]] <command>` directly as the ADB shell user (UID 2000, or root if Shizuku runs as root).
-  Do not emit `[[SHIZUKU]]` until the user has authorized LocalWarmEdge.
+  Do not emit `[[SHIZUKU]]` until the user has authorized LocalWarmEdge. Write the Android command
+  without `adb`/`adb shell`; LocalWarmEdge also strips an accidental `adb shell` prefix.
 - Optional Termux rish fallback:
   1. Disable battery optimization ("No restrictions") for both Shizuku and Termux, especially on
      Xiaomi/HyperOS/MIUI; otherwise binder calls time out.
-  2. In Shizuku open "Use Shizuku in terminal apps" -> Export files -> choose Download. This creates
-     `rish` and `rish_shizuku.dex`.
-  3. In Termux paste the Copy rish setup command from Tools -> Shizuku. It removes old read-only
-     files first (otherwise `cp` fails with Permission denied), copies both to `$PREFIX/bin`,
-     replaces `PKG` with `com.termux`, adds the `MANAGER_APPLICATION_ID` fallback, sets
-     `chmod 700 rish` and `chmod 400 rish_shizuku.dex`, then runs `rish -c 'id'`.
+  2. Android's folder picker cannot export into the Download folder itself. First create a subfolder
+     such as `Download/Shizuku` (Files app, or `mkdir -p ~/storage/shared/Download/Shizuku` in
+     Termux). Then in Shizuku open "Use Shizuku in terminal apps" -> Export files and export
+     `rish` and `rish_shizuku.dex` into `Download/Shizuku`.
+  3. In Termux paste the Copy rish setup command from Tools -> Shizuku. It expects
+     `$HOME/storage/shared/Download/Shizuku` (edit the path in the command if you chose another
+     folder), removes old read-only files first (otherwise `cp` fails with Permission denied),
+     copies both to `$PREFIX/bin`, replaces `PKG` with `com.termux`, adds the
+     `MANAGER_APPLICATION_ID` fallback, sets `chmod 700 rish` and `chmod 400 rish_shizuku.dex`,
+     then runs `rish -c 'id'`.
   4. Approve Shizuku's permission prompt for Termux (Allow all the time). Success prints
      `uid=2000(shell)`. Tap Test rish in Tools.
 - rish troubleshooting: `Permission denied` while copying means an old read-only

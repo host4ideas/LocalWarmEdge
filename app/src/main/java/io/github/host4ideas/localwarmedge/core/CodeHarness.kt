@@ -142,7 +142,8 @@ object CodeHarness {
                     "rish in Termux."
                 shizukuInstalled -> "Detected on this device but LocalWarmEdge is not authorized " +
                     "yet. Tap Grant Shizuku access in Tools -> Shizuku and approve LocalWarmEdge " +
-                    "in Shizuku; rish in Termux is an alternative after Export files."
+                    "in Shizuku; rish in Termux is an alternative after Export files into " +
+                    "Download/Shizuku (create that folder first)."
                 else -> "Optional ADB-level shell for advanced Android commands. Install and " +
                     "start it yourself from $SHIZUKU_URL; LocalWarmEdge only suggests it."
             },
@@ -151,12 +152,13 @@ object CodeHarness {
     )
 
     /**
-     * One-time command to paste into Termux after exporting rish from Shizuku. It removes any old
-     * read-only files first (otherwise cp fails with Permission denied), replaces PKG with
-     * com.termux, sets MANAGER_APPLICATION_ID (for stealth-mode Shizuku builds), fixes permissions
-     * and tests rish.
+     * One-time command to paste into Termux after exporting rish from Shizuku into
+     * `Download/Shizuku`. Shizuku's folder picker cannot select Download itself, so the user
+     * creates that subfolder first. The command removes any old read-only files first (otherwise
+     * cp fails with Permission denied), replaces PKG with com.termux, sets MANAGER_APPLICATION_ID
+     * (for stealth-mode Shizuku builds), fixes permissions and tests rish.
      */
-    fun rishSetupCommand(exportDir: String = "\$HOME/storage/shared/Download"): String =
+    fun rishSetupCommand(exportDir: String = "\$HOME/storage/shared/Download/Shizuku"): String =
         "rm -f \"\$PREFIX/bin/rish\" \"\$PREFIX/bin/rish_shizuku.dex\" && " +
             "cp \"$exportDir/rish\" \"$exportDir/rish_shizuku.dex\" \"\$PREFIX/bin/\" && " +
             "sed -i 's/PKG/com.termux/g' \"\$PREFIX/bin/rish\" && " +
@@ -178,11 +180,15 @@ object CodeHarness {
             "LocalWarmEdge in Shizuku -> Authorized apps. This runs [[SHIZUKU]] commands directly.",
         "Termux rish fallback: disable battery optimization (No restrictions) for both Shizuku " +
             "and Termux, especially on Xiaomi/HyperOS/MIUI, so background binder calls are not blocked.",
-        "In Shizuku open \"Use Shizuku in terminal apps\" -> Export files -> choose Download. " +
-            "Two files are exported: rish and rish_shizuku.dex.",
+        "In Shizuku open \"Use Shizuku in terminal apps\" -> Export files. Android's folder " +
+            "picker cannot select the Download folder itself, so create a subfolder such as " +
+            "Download/Shizuku first (Files app, or in Termux: mkdir -p " +
+            "~/storage/shared/Download/Shizuku), then export into that folder. Two files are " +
+            "exported: rish and rish_shizuku.dex.",
         "In Termux paste Copy rish setup (Tools -> Shizuku). It removes old read-only files first, " +
-            "copies both to \$PREFIX/bin, replaces PKG with com.termux, adds the " +
-            "MANAGER_APPLICATION_ID fallback, sets chmod 700/400, then runs rish -c 'id'.",
+            "copies both from Download/Shizuku to \$PREFIX/bin, replaces PKG with com.termux, adds " +
+            "the MANAGER_APPLICATION_ID fallback, sets chmod 700/400, then runs rish -c 'id'. If " +
+            "you exported to a different folder, change the path in the command.",
         "Approve Shizuku's permission prompt for Termux; success prints uid=2000(shell). If it " +
             "times out, allow background activity for both apps (battery optimization off); for " +
             "stealth-mode Shizuku set MANAGER_APPLICATION_ID to Shizuku's package name.",
@@ -195,7 +201,8 @@ object CodeHarness {
         if (output.contains("LWE_RISH_MISSING")) {
             return "rish is not installed in Termux PATH. Prefer Grant Shizuku access + Test " +
                 "Shizuku for direct Shizuku, or in Shizuku open \"Use Shizuku in terminal apps\" " +
-                "-> Export files into Download and run Copy rish setup."
+                "-> Export files into Download/Shizuku (create that folder first) and run Copy " +
+                "rish setup."
         }
         if (
             output.contains("Request timeout", ignoreCase = true) ||
@@ -269,8 +276,17 @@ object CodeHarness {
         appendLine()
         appendLine("## Shell protocol")
         appendLine("- Project folder (Termux path): ${context.project.path}")
-        appendLine("- To run one command, reply with exactly one line and nothing else:")
+        appendLine("- For a simple command, reply with exactly one line and nothing else:")
         appendLine("  $marker <command>")
+        appendLine("- You CAN execute commands: the app runs them in Termux bash for you. Never say")
+        appendLine("  you cannot run commands and never tell the user to run a script manually.")
+        appendLine("- To create a script or file in one step, use a heredoc starting on the marker line")
+        appendLine("  (keep the body lines and closing EOF; the app passes the whole block to bash):")
+        appendLine("  $marker cat > hello.sh <<'EOF'")
+        appendLine("  #!/data/data/com.termux/files/usr/bin/bash")
+        appendLine("  echo \"Hello from Termux\"")
+        appendLine("  EOF")
+        appendLine("  A fenced code block placed after a bare $marker line is also accepted.")
         if (context.shizukuAuthorized) {
             appendLine("- For an ADB-level Android command through authorized Shizuku, reply with:")
             appendLine("  ${CodingProtocol.SHIZUKU_MARKER} <command>")
@@ -296,6 +312,8 @@ object CodeHarness {
         appendLine("  ~/storage/shared (same as /storage/emulated/0/...). Stay inside the project folder.")
         appendLine("- Use non-interactive flags (-y, --yes, -q) and avoid editors or pagers")
         appendLine("  (sed -i, heredocs, git --no-pager).")
+        appendLine("- Termux has no adb binary: never run `adb`, `adb shell`, `pm`, `am`, `settings`,")
+        appendLine("  `cmd` or `appops` through $marker; use Shizuku below for ADB-level commands.")
         appendLine("- Blocked by the harness: sudo/su, pm uninstall, dd to block devices, mkfs, reboot,")
         appendLine("  mount, rm -rf / and writes to /dev/block. Do not try to bypass them.")
         appendLine()
@@ -323,16 +341,22 @@ object CodeHarness {
             appendLine("  ${CodingProtocol.SHIZUKU_MARKER} <command>")
             appendLine("  The app executes it directly through Shizuku as the ADB shell user (UID 2000,")
             appendLine("  or root if Shizuku was started with root) and returns output and exit code.")
-            appendLine("  Use this for pm install, pm grant, appops, am, settings, cmd, dumpsys and")
-            appendLine("  similar Android system commands. Keep using $marker for project files,")
-            appendLine("  scripts, servers and tests. The same blocked commands apply (sudo/su,")
-            appendLine("  pm uninstall, reboot, mount, mkfs, dd to block devices, rm -rf /).")
+            appendLine("  When the user says \"use adb\", \"adb shell\" or asks to install an APK, grant")
+            appendLine("  a permission, control apps, inspect services or change settings, that means")
+            appendLine("  this marker: reply e.g. ${CodingProtocol.SHIZUKU_MARKER} pm list packages or")
+            appendLine("  ${CodingProtocol.SHIZUKU_MARKER} pm grant com.example.app android.permission.CAMERA.")
+            appendLine("  Write the Android command WITHOUT `adb` or `adb shell` (there is no adb binary;")
+            appendLine("  the app also strips an accidental `adb shell` prefix). Use this for pm install,")
+            appendLine("  pm grant, appops, am, settings, cmd, dumpsys and similar Android system commands.")
+            appendLine("  Keep using $marker for project files, scripts, servers and tests. The same")
+            appendLine("  blocked commands apply (sudo/su, pm uninstall, reboot, mount, mkfs, dd to block")
+            appendLine("  devices, rm -rf /).")
         } else {
             appendLine("- Direct Shizuku is NOT authorized for LocalWarmEdge. Tell the user to open")
             appendLine("  Tools -> Coding terminal -> Shizuku (optional), tap Grant Shizuku access and")
             appendLine("  approve LocalWarmEdge in Shizuku -> Authorized apps (Shizuku must be running).")
-            appendLine("  Do NOT emit ${CodingProtocol.SHIZUKU_MARKER} until that is done; finish Termux-only")
-            appendLine("  work and give those steps with the link instead.")
+            appendLine("  Do NOT emit ${CodingProtocol.SHIZUKU_MARKER} until that is done and do not try `adb`")
+            appendLine("  in Termux; finish Termux-only work and give those steps with the link instead.")
         }
         appendLine("- Optional Termux rish fallback (only needed if the user wants rish in Termux):")
         rishSetupSteps().forEachIndexed { index, step ->
@@ -371,7 +395,9 @@ object CodeHarness {
         appendLine("Your working project directory is:")
         appendLine(context.project.path)
         appendLine()
-        appendLine("To run one shell command, write exactly one line and nothing else:")
+        appendLine("You CAN execute commands: the app runs them in Termux bash for you.")
+        appendLine("Never say you cannot run commands and never only print a script.")
+        appendLine("To run one shell command, start with $marker followed by the command:")
         appendLine("$marker <command>")
         appendLine("The app runs that command in the project directory with Termux bash and replies")
         appendLine("with stdout, stderr and the exit code. Then decide the next single command, or finish.")
@@ -379,11 +405,20 @@ object CodeHarness {
         appendLine("Example reply:")
         appendLine("$marker ls -la")
         appendLine()
+        appendLine("To create a script or file, use a heredoc (body lines follow, end with EOF):")
+        appendLine("$marker cat > hello.sh <<'EOF'")
+        appendLine("#!/data/data/com.termux/files/usr/bin/bash")
+        appendLine("echo Hello")
+        appendLine("EOF")
+        appendLine()
         appendLine("Rules:")
         appendLine("- You are in Termux on Android (Linux userland, no root). Each command starts in a")
         appendLine("  fresh shell. Use && or cd in the same command.")
         appendLine("- Check tools with `command -v`; install missing Termux packages with")
         appendLine("  `pkg install -y <name>`. Stay inside the project directory.")
+        appendLine("- Termux has no adb binary: never run adb/adb shell. For Android ADB-level commands")
+        appendLine("  (pm, am, settings, cmd, appops, install APK, grant permission) use the Shizuku")
+        appendLine("  marker below when authorized.")
         appendLine("- Never use sudo, su, pm uninstall, dd to block devices, mkfs, reboot or mount.")
         appendLine("- Use non-interactive flags (-y, --yes, -q). Inspect before editing (ls, cat,")
         appendLine("  sed -n, grep -R, git status). Run a small test after changes.")
@@ -396,28 +431,31 @@ object CodeHarness {
         appendLine("- Never ask a question. If something is unclear, inspect the project first.")
         appendLine("- Output only one $marker line per reply, or a final summary without it.")
         if (context.shizukuAuthorized) {
-            appendLine("- Advanced Android commands (install APKs, pm/am, settings) run through")
-            appendLine("  authorized Shizuku ($SHIZUKU_URL). Write one line:")
-            appendLine("  ${CodingProtocol.SHIZUKU_MARKER} <command>")
+            appendLine("- Advanced Android commands (install APKs, pm/am, settings, cmd, appops, adb)")
+            appendLine("  run through authorized Shizuku ($SHIZUKU_URL). When the user says 'use adb'")
+            appendLine("  or asks for an ADB-level command, write one line:")
+            appendLine("  ${CodingProtocol.SHIZUKU_MARKER} <Android command>")
+            appendLine("  Put the command without 'adb shell' (e.g. ${CodingProtocol.SHIZUKU_MARKER} pm list packages).")
             appendLine("  The app runs it as the ADB shell user (UID 2000); same blocked commands")
             appendLine("  apply. Use $marker for project files and tests; `command -v rish` also works")
             appendLine("  if the user set up rish. Never install Shizuku yourself.")
         } else if (context.shizukuInstalled) {
-            appendLine("- Advanced Android commands (install APKs, pm/am, settings) need ADB-level")
-            appendLine("  access. ${shizukuStatus(true)} Shizuku ($SHIZUKU_URL) is installed but not")
+            appendLine("- Advanced Android commands (install APKs, pm/am, settings, cmd, appops, adb)")
+            appendLine("  need ADB-level access. ${shizukuStatus(true)} Shizuku ($SHIZUKU_URL) is installed but not")
             appendLine("  authorized for LocalWarmEdge yet: tell the user to open Tools -> Shizuku ->")
             appendLine("  Grant Shizuku access and approve it, then reply with")
-            appendLine("  ${CodingProtocol.SHIZUKU_MARKER} <command>. Do not emit ${CodingProtocol.SHIZUKU_MARKER} until authorized.")
+            appendLine("  ${CodingProtocol.SHIZUKU_MARKER} <command> (without adb shell). Do not emit ${CodingProtocol.SHIZUKU_MARKER} until authorized.")
             appendLine("  Termux rish fallback: `command -v rish` and `rish -c '<command>'` after")
-            appendLine("  Export files from Shizuku and Copy rish setup in Tools; never install it")
-            appendLine("  yourself.")
+            appendLine("  Export files from Shizuku into Download/Shizuku (create that folder first)")
+            appendLine("  and Copy rish setup in Tools; never install it yourself.")
         } else {
-            appendLine("- Advanced Android commands (install APKs, pm/am, settings) are not possible in")
-            appendLine("  Termux alone. Tell the user Shizuku ($SHIZUKU_URL) can provide ADB-level")
-            appendLine("  access: install and start Shizuku, then tap Grant Shizuku access in Tools ->")
-            appendLine("  Shizuku and approve LocalWarmEdge; after that use ${CodingProtocol.SHIZUKU_MARKER}")
-            appendLine("  <command>. rish in Termux is an optional fallback (Export files from Shizuku")
-            appendLine("  into Download, Copy rish setup, approve Termux). Never install it yourself.")
+            appendLine("- Advanced Android commands (install APKs, pm/am, settings, cmd, appops, adb)")
+            appendLine("  are not possible in Termux alone. Tell the user Shizuku ($SHIZUKU_URL) can provide")
+            appendLine("  ADB-level access: install and start Shizuku, then tap Grant Shizuku access in")
+            appendLine("  Tools -> Shizuku and approve LocalWarmEdge; after that use ${CodingProtocol.SHIZUKU_MARKER}")
+            appendLine("  <command> (without adb shell). rish in Termux is an optional fallback (Export")
+            appendLine("  files from Shizuku into Download/Shizuku after creating that folder, Copy rish")
+            appendLine("  setup, approve Termux). Never install it yourself.")
             appendLine("  ${shizukuStatus(false)}")
         }
     }

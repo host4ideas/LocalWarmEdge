@@ -863,8 +863,10 @@ fun ExtensionsScreen(
                 Text(
                     "Use /code in Chat. The code-mode harness teaches the selected model the " +
                         "Termux workflow, Android limits, preview options and when to suggest " +
-                        "Shizuku. It runs one approved shell command at a time in this folder; a " +
-                        "remote endpoint is only needed when no local model is selected.",
+                        "Shizuku. It runs one approved shell command at a time in this folder " +
+                        "(scripts via heredocs, and adb requests through authorized Shizuku " +
+                        "without adb shell); a remote endpoint is only needed when no local " +
+                        "model is selected.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -987,11 +989,15 @@ fun ExtensionsScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Export rish and rish_shizuku.dex from Shizuku → \"Use Shizuku in " +
-                                "terminal apps\" → Export files → Download before running it. " +
-                                "It copies both files to \$PREFIX/bin, replaces PKG with " +
-                                "com.termux, sets chmod 700/400 and tests rish -c 'id'. " +
-                                "Approve Shizuku's prompt for Termux; success prints uid=2000(shell).",
+                            "Android's export picker cannot select Download itself: create the " +
+                                "folder Download/Shizuku first, then in Shizuku open \"Use Shizuku " +
+                                "in terminal apps\" → Export files and export rish and " +
+                                "rish_shizuku.dex into Download/Shizuku. The command expects " +
+                                "\$HOME/storage/shared/Download/Shizuku (edit the path if you " +
+                                "chose another folder); it copies both files to \$PREFIX/bin, " +
+                                "replaces PKG with com.termux, sets chmod 700/400 and tests " +
+                                "rish -c 'id'. Approve Shizuku's prompt for Termux; success " +
+                                "prints uid=2000(shell).",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

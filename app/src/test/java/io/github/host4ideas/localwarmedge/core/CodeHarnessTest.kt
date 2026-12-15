@@ -66,7 +66,8 @@ class CodeHarnessTest {
     fun rishSetupCommandCopiesEditsPermissionsAndTests() {
         val command = CodeHarness.rishSetupCommand()
         assertTrue(command.startsWith("rm -f "))
-        assertTrue(command.contains("\$HOME/storage/shared/Download/rish"))
+        assertTrue(command.contains("\$HOME/storage/shared/Download/Shizuku/rish"))
+        assertTrue(command.contains("\$HOME/storage/shared/Download/Shizuku/rish_shizuku.dex"))
         assertTrue(command.contains("rish_shizuku.dex"))
         assertTrue(command.contains("\$PREFIX/bin/"))
         assertTrue(command.contains("sed -i 's/PKG/com.termux/g'"))
@@ -146,6 +147,8 @@ class CodeHarnessTest {
         assertTrue(steps.size >= 4)
         assertTrue(steps.any { it.contains("Use Shizuku in terminal apps") })
         assertTrue(steps.any { it.contains("Export files") })
+        assertTrue(steps.any { it.contains("Download/Shizuku") })
+        assertTrue(steps.any { it.contains("create a subfolder") })
         assertTrue(steps.any { it.contains("uid=2000") })
         assertTrue(CodeHarness.RISH_TEST_COMMAND.contains("LWE_RISH_MISSING"))
         assertTrue(CodeHarness.RISH_TEST_COMMAND.contains("rish -c 'id'"))
@@ -161,6 +164,7 @@ class CodeHarnessTest {
         )
         assertTrue(missing.contains("not installed"))
         assertTrue(missing.contains("Export files"))
+        assertTrue(missing.contains("Download/Shizuku"))
 
         val placeholder = CodeHarness.rishTestVerdict(
             TerminalRunResult(
@@ -240,6 +244,64 @@ class CodeHarnessTest {
             assertTrue(task.title.isNotBlank())
             assertTrue(task.prompt.length <= 400)
         }
+    }
+
+    @Test
+    fun promptsTeachScriptHeredocAndAdbToShizukuMapping() {
+        val authorized = CodeHarness.systemPrompt(
+            CodeHarnessContext(
+                project,
+                shizukuInstalled = true,
+                shizukuAuthorized = true,
+            ),
+        )
+        assertTrue(authorized.contains("You CAN execute commands"))
+        assertTrue(authorized.contains("<<'EOF'"))
+        assertTrue(authorized.contains("never run `adb`"))
+        assertTrue(authorized.contains("WITHOUT `adb` or `adb shell`"))
+        assertTrue(authorized.contains("Download/Shizuku"))
+
+        val local = CodeHarness.systemPrompt(
+            CodeHarnessContext(
+                project,
+                localModel = true,
+                shizukuInstalled = true,
+                shizukuAuthorized = true,
+            ),
+        )
+        assertTrue(local.contains("You CAN execute commands"))
+        assertTrue(local.contains("<<'EOF'"))
+        assertTrue(local.contains("no adb binary"))
+        assertTrue(local.contains("without 'adb shell'"))
+    }
+
+    @Test
+    fun adbShellWrapperStrippingAndNoCommandReminder() {
+        assertEquals(
+            "pm list packages",
+            CodingProtocol.stripAdbShellWrapper("adb shell pm list packages"),
+        )
+        assertEquals(
+            "id",
+            CodingProtocol.stripAdbShellWrapper("adb -s SERIAL shell id"),
+        )
+        assertEquals(
+            "pm grant com.example.app android.permission.CAMERA",
+            CodingProtocol.stripAdbShellWrapper(
+                "adb shell \"pm grant com.example.app android.permission.CAMERA\"",
+            ),
+        )
+        assertNull(CodingProtocol.stripAdbShellWrapper("ls -la"))
+        assertNull(CodingProtocol.stripAdbShellWrapper("rish -c 'id'"))
+
+        val reminder = CodingProtocol.noCommandReminder(shizukuAuthorized = true)
+        assertTrue(reminder.contains(CodingProtocol.RUN_MARKER))
+        assertTrue(reminder.contains(CodingProtocol.SHIZUKU_MARKER))
+        assertTrue(reminder.contains("EOF"))
+        assertTrue(reminder.contains("cannot execute") || reminder.contains("you cannot"))
+        val plain = CodingProtocol.noCommandReminder()
+        assertTrue(plain.contains(CodingProtocol.RUN_MARKER))
+        assertFalse(plain.contains(CodingProtocol.SHIZUKU_MARKER))
     }
 
     @Test

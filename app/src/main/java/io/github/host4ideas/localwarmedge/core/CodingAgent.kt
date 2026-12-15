@@ -91,7 +91,7 @@ object CodingProtocol {
         appendLine("Project directory: ${project.path}")
         appendLine()
         append(
-            "Start by inspecting the project. Reply with one $RUN_MARKER line (or " +
+            "Start by inspecting the project. Reply with one $RUN_MARKER command (or " +
                 "$SHIZUKU_MARKER for an authorized Shizuku command) or a final summary.",
         )
     }
@@ -100,20 +100,112 @@ object CodingProtocol {
 
     fun parseShizukuCommand(text: String): String? = parseMarkedCommand(text, SHIZUKU_MARKER)
 
-    private fun parseMarkedCommand(text: String, marker: String): String? {
-        val lines = text.lines().map { it.trim().trimStart('-', '*', '>').trim() }
-        val index = lines.indexOfFirst { it.startsWith(marker, ignoreCase = true) }
-        if (index < 0) return null
-        val inline = lines[index].substring(marker.length).trim()
-        val command = inline.ifBlank {
-            lines.drop(index + 1).firstOrNull { it.isNotBlank() }.orEmpty()
+    /**
+     * If [command] is an `adb shell ...` invocation (for example a model writing `adb shell pm ...`
+     * when the user says "use adb"), returns the Android shell command without the wrapper.
+     */
+    fun stripAdbShellWrapper(command: String): String? {
+        val match = ADB_SHELL_REGEX.matchEntire(command.trim()) ?: return null
+        return match.groupValues[1]
+            .trim()
+            .removeSurrounding("\"")
+            .removeSurrounding("'")
+            .trim()
+            .takeIf { it.isNotEmpty() }
+    }
+
+    /** One-time nudge when the model describes or prints code instead of executing a command. */
+    fun noCommandReminder(shizukuAuthorized: Boolean = false): String = buildString {
+        append("You did not start a command yet. Do not just print a script or say you cannot ")
+        append("execute commands: reply with $RUN_MARKER <command> (Termux bash). ")
+        append("To create a script use a heredoc, for example $RUN_MARKER cat > hello.sh <<'EOF' ")
+        append("followed by the script lines and EOF. ")
+        if (shizukuAuthorized) {
+            append("For adb or Android system commands (pm, am, settings, cmd, appops) reply with ")
+            append("$SHIZUKU_MARKER <command> WITHOUT 'adb shell'. ")
         }
-        return command.trim()
+        append("Start by inspecting the project, for example $RUN_MARKER ls -la.")
+    }
+
+    private val ADB_SHELL_REGEX = Regex(
+        "^adb(?:\\s+(?:-s\\s+\\S+|-d|-e|-t))?\\s+shell\\s+(.+)$",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val HEREDOC_REGEX = Regex("<<-?\\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\\1")
+
+    private fun parseMarkedCommand(text: String, marker: String): String? {
+        val rawLines = text.lines()
+        val markerIndex = rawLines.indexOfFirst { isMarkerLine(it, marker) }
+        if (markerIndex < 0) return null
+        val markerLine = normalizeMarkerLine(rawLines[markerIndex])
+        val inline = cleanInline(markerLine.substring(marker.length).trim())
+        if (inline.isNotEmpty()) {
+            val heredoc = HEREDOC_REGEX.find(inline)?.groupValues?.get(2)
+            if (heredoc != null) {
+                return (inline + "\n" + collectHeredoc(rawLines, markerIndex + 1, heredoc)).trim()
+            }
+            return inline
+        }
+        var next = markerIndex + 1
+        while (next < rawLines.size && rawLines[next].isBlank()) next++
+        if (next >= rawLines.size) return null
+        val fence = fenceFor(rawLines[next].trim())
+        if (fence != null) {
+            val end = (next + 1 until rawLines.size).firstOrNull {
+                rawLines[it].trim().startsWith(fence)
+            } ?: rawLines.size
+            return rawLines.subList(next + 1, end).joinToString("\n").trim()
+                .takeIf { it.isNotEmpty() }
+        }
+        val first = cleanInline(normalizeCommandLine(rawLines[next]))
+        if (first.isEmpty()) return null
+        val heredoc = HEREDOC_REGEX.find(first)?.groupValues?.get(2)
+        if (heredoc != null) {
+            return (first + "\n" + collectHeredoc(rawLines, next + 1, heredoc)).trim()
+        }
+        return first
+    }
+
+    private fun isMarkerLine(rawLine: String, marker: String): Boolean {
+        val trimmed = rawLine.trim()
+        if (fenceFor(trimmed) != null) return false
+        return normalizeMarkerLine(rawLine).startsWith(marker, ignoreCase = true)
+    }
+
+    private fun normalizeMarkerLine(rawLine: String): String =
+        rawLine.trim().trimStart('-', '*', '>').trim()
+
+    private fun normalizeCommandLine(rawLine: String): String =
+        rawLine.trim().trimStart('-', '*', '>').trim()
+
+    private fun cleanInline(raw: String): String =
+        raw.trim()
             .removePrefix("**")
             .trim()
             .removeSurrounding("`")
             .trim()
-            .takeIf { it.isNotEmpty() }
+
+    private fun fenceFor(trimmed: String): String? = when {
+        trimmed.startsWith("```") -> "```"
+        trimmed.startsWith("~~~") -> "~~~"
+        else -> null
+    }
+
+    private fun collectHeredoc(rawLines: List<String>, start: Int, delimiter: String): String {
+        val body = mutableListOf<String>()
+        for (i in start until rawLines.size) {
+            val line = rawLines[i]
+            val trimmed = line.trim()
+            if (trimmed == delimiter) {
+                body += delimiter
+                return body.joinToString("\n")
+            }
+            if (fenceFor(trimmed) != null) break
+            body += line
+        }
+        body += delimiter
+        return body.joinToString("\n")
     }
 
     fun resultMessage(result: TerminalRunResult): String = buildString {
@@ -157,17 +249,36 @@ class CodingAgent(
         )
         val steps = mutableListOf<CodingStep>()
         repeat(CodingProtocol.MAX_STEPS) { round ->
-            val reply = remote.complete(endpoint, token, system, turns)
-            val runCommand = CodingProtocol.parseCommand(reply)
-            val shizukuCommand = CodingProtocol.parseShizukuCommand(reply)
+            var reply = remote.complete(endpoint, token, system, turns)
+            var runCommand = CodingProtocol.parseCommand(reply)
+            var shizukuCommand = CodingProtocol.parseShizukuCommand(reply)
+            if (runCommand == null && shizukuCommand == null && steps.isEmpty()) {
+                turns += RemoteTurn(role = "assistant", content = reply)
+                turns += RemoteTurn(
+                    role = "user",
+                    content = CodingProtocol.noCommandReminder(shizukuAuthorized),
+                )
+                reply = remote.complete(endpoint, token, system, turns)
+                runCommand = CodingProtocol.parseCommand(reply)
+                shizukuCommand = CodingProtocol.parseShizukuCommand(reply)
+            }
             if (runCommand == null && shizukuCommand == null) {
                 return@withContext CodingResult(
                     finalText = reply.trim().ifBlank { "The agent finished." },
                     steps = steps,
                 )
             }
-            val useShizuku = runCommand == null
-            val rawCommand = runCommand ?: shizukuCommand!!
+            var useShizuku = runCommand == null
+            var rawCommand = runCommand ?: shizukuCommand!!
+            if (useShizuku) {
+                rawCommand = CodingProtocol.stripAdbShellWrapper(rawCommand) ?: rawCommand
+            } else {
+                val adbCommand = CodingProtocol.stripAdbShellWrapper(rawCommand)
+                if (adbCommand != null) {
+                    rawCommand = adbCommand
+                    useShizuku = true
+                }
+            }
             val displayCommand = if (useShizuku) "shizuku: $rawCommand" else rawCommand
             onEvent(CodingEvent.Command(displayCommand))
             val result = if (useShizuku) {

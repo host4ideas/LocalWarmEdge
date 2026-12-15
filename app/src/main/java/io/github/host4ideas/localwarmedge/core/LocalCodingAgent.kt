@@ -116,9 +116,7 @@ class LocalCodingAgent(
                         // Small models sometimes answer instead of acting; ask once for a command.
                         reply = ask(
                             conversation,
-                            "You have not inspected the project yet. Reply with exactly one " +
-                                "line: ${CodingProtocol.RUN_MARKER} <command>, for example " +
-                                "${CodingProtocol.RUN_MARKER} ls -la",
+                            CodingProtocol.noCommandReminder(shizukuAuthorized),
                         )
                         runCommand = CodingProtocol.parseCommand(reply)
                         shizukuCommand = CodingProtocol.parseShizukuCommand(reply)
@@ -129,8 +127,17 @@ class LocalCodingAgent(
                             steps = steps,
                         )
                     }
-                    val useShizuku = runCommand == null
-                    val rawCommand = runCommand ?: shizukuCommand!!
+                    var useShizuku = runCommand == null
+                    var rawCommand = runCommand ?: shizukuCommand!!
+                    if (useShizuku) {
+                        rawCommand = CodingProtocol.stripAdbShellWrapper(rawCommand) ?: rawCommand
+                    } else {
+                        val adbCommand = CodingProtocol.stripAdbShellWrapper(rawCommand)
+                        if (adbCommand != null) {
+                            rawCommand = adbCommand
+                            useShizuku = true
+                        }
+                    }
                     val displayCommand = if (useShizuku) "shizuku: $rawCommand" else rawCommand
                     onEvent(CodingEvent.Command(displayCommand))
                     val result = if (useShizuku) {
@@ -197,7 +204,7 @@ class LocalCodingAgent(
     }
 
     private companion object {
-        const val MAX_OUTPUT_TOKENS = 512
+        const val MAX_OUTPUT_TOKENS = 1024
         const val LOCAL_OUTPUT_CHARS = 4_000
     }
 }

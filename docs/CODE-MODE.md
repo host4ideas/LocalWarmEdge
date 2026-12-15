@@ -22,7 +22,7 @@ one shared, testable prompt and capability catalog instead of per-agent prompt s
 | Agent loop | `core/LocalCodingAgent.kt`, `CodingAgent` | Runs the model → one command → Termux → result → model loop on the on-device model or a remote endpoint. |
 | Execution | `core/TermuxBridge.kt`, `core/TermuxResults.kt` | Sends `com.termux.RUN_COMMAND` to Termux and receives stdout, stderr, exit code and setup errors through a `PendingIntent`. |
 | Safety | `core/TerminalProject.kt` (`TerminalSafety`) | Blocks root, `pm uninstall`, raw block-device writes, `mkfs`, `reboot`, `mount`, `rm -rf /` before Termux starts. |
-| Shizuku awareness | `core/ShizukuBridge.kt`, `CodeHarness` | Detects the Shizuku package, opens the app or its website, and feeds Shizuku status into the prompt. Does **not** embed the Shizuku API or start Shizuku. |
+| Shizuku awareness | `core/ShizukuBridge.kt`, `core/ShizukuShellService.kt`, `CodeHarness` | Detects the Shizuku package, opens the app or its website, requests authorization through the Shizuku API and runs `[[SHIZUKU]]` commands through a Shizuku `UserService` (or optional Termux `rish`), and feeds status into the prompt. Never installs or starts Shizuku. |
 | UI | `ui/screens/ExtensionsScreen.kt` | Coding terminal card: Termux setup, modes, project folder, harness note and the optional Shizuku block with link and capabilities. |
 | Skill | `assets/skills/code-mode.md`, `docs/skills/code-mode.md` | Bundled `/code-mode` chat skill so normal chat also knows the workflow and when to suggest Shizuku. |
 
@@ -32,9 +32,14 @@ one shared, testable prompt and capability catalog instead of per-agent prompt s
 two prompts. Remote endpoints get the full version; on-device models get a compact version with the
 `[[RUN]]` contract first to protect small context windows. Both contain:
 
-1. **Shell protocol** — project path, exactly one `[[RUN]] <command>` line per reply, one fresh
-   bash shell per command (`&&`/`cd` in the same command), step limit, timeout, output truncation,
-   inspect-before-edit and verify-after-change guidance.
+1. **Shell protocol** — project path, one `[[RUN]] <command>` per reply (multi-line heredocs and
+   fenced blocks are parsed too, so the agent can create scripts), explicit "you can execute
+   commands" guidance, one fresh bash shell per command (`&&`/`cd` in the same command), step
+   limit, timeout, output truncation, inspect-before-edit and verify-after-change guidance. Models
+   are told to map "use adb" / ADB-level requests to `[[SHIZUKU]] <command>` without an `adb shell`
+   prefix (and that Termux has no `adb` binary); the app also strips an accidental `adb shell`
+   prefix and routes such commands through Shizuku when authorized. A model that only prints code
+   on the first turn gets one reminder to actually execute via `[[RUN]]`.
 2. **Termux runtime on Android** — Linux userland inside Termux's app sandbox, no root/`sudo`/`su`;
    check tools with `command -v`; install missing Termux packages with `pkg install -y <name>`;
    Termux home `/data/data/com.termux/files/home` vs shared storage `~/storage/shared`
@@ -85,14 +90,19 @@ LocalWarmEdge directly), the Shizuku terminal-apps export still works:
 
 1. Disable battery optimization (**No restrictions**) for both Shizuku and Termux — required on
    Xiaomi/HyperOS/MIUI so binder calls do not time out.
-2. In Shizuku open **Use Shizuku in terminal apps → Export files** and choose **Download**; Shizuku
-   exports `rish` (shell wrapper with `RISH_APPLICATION_ID="PKG"`) and `rish_shizuku.dex`.
+2. Android's folder picker cannot select the **Download** folder itself. First create a subfolder
+   such as `Download/Shizuku` (Files app, or `mkdir -p ~/storage/shared/Download/Shizuku` in
+   Termux). Then in Shizuku open **Use Shizuku in terminal apps → Export files** and export
+   `rish` (shell wrapper with `RISH_APPLICATION_ID="PKG"`) and `rish_shizuku.dex` into
+   `Download/Shizuku`.
 3. Paste the rish setup command into Termux (**Copy** in Tools):
 
    ```bash
-   rm -f "$PREFIX/bin/rish" "$PREFIX/bin/rish_shizuku.dex" && cp "$HOME/storage/shared/Download/rish" "$HOME/storage/shared/Download/rish_shizuku.dex" "$PREFIX/bin/" && sed -i 's/PKG/com.termux/g' "$PREFIX/bin/rish" && sed -i '1a export MANAGER_APPLICATION_ID="${MANAGER_APPLICATION_ID:-moe.shizuku.privileged.api}"' "$PREFIX/bin/rish" && chmod 700 "$PREFIX/bin/rish" && chmod 400 "$PREFIX/bin/rish_shizuku.dex" && hash -r && rish -c 'id'
+   rm -f "$PREFIX/bin/rish" "$PREFIX/bin/rish_shizuku.dex" && cp "$HOME/storage/shared/Download/Shizuku/rish" "$HOME/storage/shared/Download/Shizuku/rish_shizuku.dex" "$PREFIX/bin/" && sed -i 's/PKG/com.termux/g' "$PREFIX/bin/rish" && sed -i '1a export MANAGER_APPLICATION_ID="${MANAGER_APPLICATION_ID:-moe.shizuku.privileged.api}"' "$PREFIX/bin/rish" && chmod 700 "$PREFIX/bin/rish" && chmod 400 "$PREFIX/bin/rish_shizuku.dex" && hash -r && rish -c 'id'
    ```
 
+   - The command expects `$HOME/storage/shared/Download/Shizuku`; if you exported into another
+     folder, change both source paths in the command.
    - `rm -f` first fixes `cp: cannot create regular file ... Permission denied` when an older
      read-only `rish_shizuku.dex` exists.
    - `sed -i 's/PKG/com.termux/g'` fixes `RISH_APPLICATION_ID is not set` / placeholder errors.
@@ -220,15 +230,15 @@ button.
   `docs/skills/code-mode.md` identical and listed in `docs/skills/index.json`. Bump
   `BUNDLED_SKILLS_VERSION` in `ExtensionsStore` if an existing install should receive a new bundled
   skill.
-- **Deeper Shizuku integration** (for example binding the Shizuku API directly instead of `rish`)
-  is intentionally out of scope for this slice. It would add a dependency, a provider entry and a
-  separate user-consent flow; the harness is structured so that can be added as another capability
-  later.
+- **Shizuku execution paths:** direct Shizuku uses `rikka.shizuku.ShizukuProvider` +
+  `ShizukuShellService` UserService (`IShizukuShellService`) authorized from **Tools → Shizuku**;
+  Termux `rish` remains the optional fallback. Both go through `TerminalSafety`.
 
 ## Tests
 
-`CodeHarnessTest` covers the Termux protocol, server guidance, Shizuku link/capabilities/status,
-local prompt compactness, capability catalog, starter tasks (including small bash scripts) and
-delegation from `CodingProtocol`. `TerminalResultFormatTest` covers the friendly Error Code 2 /
-`allow-external-apps` hint. `TerminalProjectTest` continues to cover path mapping, blocked commands
-and `[[RUN]]` parsing.
+`CodeHarnessTest` covers the Termux protocol, heredoc/script and adb-to-Shizuku prompt guidance,
+server guidance, Shizuku link/capabilities/status, local prompt compactness, capability catalog,
+starter tasks (including small bash scripts) and delegation from `CodingProtocol`.
+`TerminalResultFormatTest` covers the friendly Error Code 2 / `allow-external-apps` hint.
+`TerminalProjectTest` continues to cover path mapping, blocked commands, `[[RUN]]` parsing with
+heredocs/fenced blocks and `adb shell` wrapper stripping.
