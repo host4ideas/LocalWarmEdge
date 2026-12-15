@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.6.2 / versionCode 19** (Shizuku/rish setup, copyable command and Test rish diagnostics; includes 3.6.1 Apache-2.0 license, edge-to-edge Play fix, code-mode harness, quick-start chips and Termux setup).
+> Current target: **3.6.3 / versionCode 20** (direct Canta-style Shizuku integration with `[[SHIZUKU]]` commands and Grant/Test Shizuku controls; fixed rish setup for read-only dex, PKG, stealth `MANAGER_APPLICATION_ID` and battery optimization; includes 3.6.2/3.6.1 Apache-2.0 license, edge-to-edge Play fix, code-mode harness, quick-start chips and Termux setup).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -866,7 +866,27 @@ Warm and Unload controls.
   APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256
   (`sha256:49ff150a23dcf4f858ede181518361612f1caa430c33cca8af0a43799719d966`).
 
-## P15 — Widget consolidation and deterministic targets
+### 3.6.3 release artifacts
+
+- Version `3.6.3` / `versionCode 20`; direct Shizuku integration (ShizukuProvider, ShizukuShellService
+  UserService + AIDL, `[[SHIZUKU]] <command>` in local/remote agents, Tools state chip + Grant/Test
+  Shizuku) and fixed rish setup (rm old read-only files, PKG, MANAGER_APPLICATION_ID, battery
+  optimization); includes 3.6.2/3.6.1/3.6.0 features.
+- Signed AAB SHA-256: `E35460194693BB96EF849262EBC4AE9ED3D9F075E427C02DFE1CECD80FB9819F`.
+- Release APK SHA-256: `B658F609D82C6F46281FADEC66B262B8093E400A669601C5EC1F07DA711E3581`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="20"`, `versionName="3.6.3"`;
+  `bundletool validate`: passed. `apksigner`: verified with v2 scheme, upload certificate SHA-1
+  `9D:B4:61:65:6F:2B:38:59:A2:84:5B:58:0C:84:56:84:75:E0:00:A6`. Release mapping keeps
+  `androidx.activity.EdgeToEdge`, `ComponentActivity`, `SystemBarStyle`, `ShizukuShellService` and
+  `IShizukuShellService`; release DEX also contains `ShizukuProvider` and `[[SHIZUKU]]`. AAB has
+  no model weights or keystores.
+- `testDebugUnitTest`: 101 passed; `lintRelease`: 0 errors / 76 warnings.
+- AAB copied to `AndroidKeys/localwarmedge-v20-signed.aab` (SHA-256 matches the built AAB).
+- Localized 3.6.3 release notes: XML-tag blocks in order en-US 451, de-DE 473, es-ES 484, fr-FR 490
+  characters (all under 500).
+- GitHub release: `PENDING`.
+
+## P15 - Widget consolidation and deterministic targets
 
 **Status:** DONE — 2026-12-08
 
@@ -1489,3 +1509,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-14 | 3.6.2 build | `3.6.2` / `versionCode 19` signed APK/AAB built and verified (Shizuku/rish setup + Test rish, Apache-2.0, edge-to-edge keep rule, 3.6.0 features); 98 JVM tests; lint 0 errors / 76 warnings; XML release notes 423-475 chars; AAB copied to `AndroidKeys/localwarmedge-v19-signed.aab` |
 | 2026-12-14 | 3.6.2 release | Git tag `v3.6.2` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.2 AAB awaits Play upload |
 | 2026-12-14 | Direct Shizuku integration | Added Canta-style direct Shizuku support (`dev.rikka.shizuku:api/provider` 13.1.5, `ShizukuProvider`, `ShizukuShellService` UserService + AIDL `IShizukuShellService`, `[[SHIZUKU]] <command>` agent marker, state chip + Grant/Test Shizuku in Tools). Fixed rish setup errors: `rm -f` before copy (Permission denied on read-only DEX), `PKG` replacement, `MANAGER_APPLICATION_ID` for stealth mode, battery-optimization timeout diagnostics; skill v4/bundled v5; 101 JVM tests |
+| 2026-12-15 | 3.6.3 build | `3.6.3` / `versionCode 20` signed APK/AAB built and verified (direct Shizuku + rish fixes + 3.6.2/3.6.1/3.6.0 features); 101 JVM tests, lintRelease 0 errors / 76 warnings; AAB contains no model weights or keystores; XML release notes 451-490 chars; AAB copied to `AndroidKeys/localwarmedge-v20-signed.aab` |
