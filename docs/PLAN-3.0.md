@@ -907,7 +907,9 @@ Warm and Unload controls.
   APK and AAB also copied into local `store-builds/`.
 - Localized 3.6.4 release notes: XML-tag blocks in order en-US 484, de-DE 497, es-ES 493, fr-FR 496
   characters (all under 500).
-- GitHub release: `PENDING`.
+- GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.6.4> with APK and
+  APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256
+  (`sha256:67e316c91fe4d42d31ed299f8695351842c245aa8acfdfb12acb7fc94394a21f`).
 
 ## P15 - Widget consolidation and deterministic targets
 
@@ -1536,3 +1538,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-15 | 3.6.3 release | Git tag `v3.6.3` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.3 AAB awaits Play upload |
 | 2026-12-15 | Code-mode/rish fixes | rish export notes now explain the folder picker cannot select Download itself: create `Download/Shizuku` first and export rish + rish_shizuku.dex there; setup command defaults to `$HOME/storage/shared/Download/Shizuku`. Agent prompts now state it can execute commands, show heredoc script creation, map "use adb"/ADB-level requests to `[[SHIZUKU]] <command>` without `adb shell`, and first-turn no-command nudge was added for local/remote agents. Parser accepts heredocs and fenced multi-line blocks; app strips/routes accidental `adb shell` prefixes to Shizuku. Skill v5 (bundled v6), README/CODE-MODE updated; 104 JVM tests |
 | 2026-12-15 | 3.6.4 build | `3.6.4` / `versionCode 21` signed APK/AAB built and verified (code-mode execution + rish export notes + 3.6.3/3.6.2/3.6.1/3.6.0 features); 104 JVM tests, lintRelease 0 errors / 76 warnings; AAB contains no model weights or keystores; XML release notes 484-497 chars; AAB copied to `AndroidKeys/localwarmedge-v21-signed.aab` and local `store-builds/` |
+| 2026-12-15 | 3.6.4 release | Git tag `v3.6.4` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.4 AAB awaits Play upload |
