@@ -884,7 +884,9 @@ Warm and Unload controls.
 - AAB copied to `AndroidKeys/localwarmedge-v20-signed.aab` (SHA-256 matches the built AAB).
 - Localized 3.6.3 release notes: XML-tag blocks in order en-US 451, de-DE 473, es-ES 484, fr-FR 490
   characters (all under 500).
-- GitHub release: `PENDING`.
+- GitHub release: <https://github.com/host4ideas/LocalWarmEdge/releases/tag/v3.6.3> with APK and
+  APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256
+  (`sha256:b658f609d82c6f46281fadec66b262b8093e400a669601c5ec1f07da711e3581`).
 
 ## P15 - Widget consolidation and deterministic targets
 
@@ -1510,3 +1512,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-14 | 3.6.2 release | Git tag `v3.6.2` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.2 AAB awaits Play upload |
 | 2026-12-14 | Direct Shizuku integration | Added Canta-style direct Shizuku support (`dev.rikka.shizuku:api/provider` 13.1.5, `ShizukuProvider`, `ShizukuShellService` UserService + AIDL `IShizukuShellService`, `[[SHIZUKU]] <command>` agent marker, state chip + Grant/Test Shizuku in Tools). Fixed rish setup errors: `rm -f` before copy (Permission denied on read-only DEX), `PKG` replacement, `MANAGER_APPLICATION_ID` for stealth mode, battery-optimization timeout diagnostics; skill v4/bundled v5; 101 JVM tests |
 | 2026-12-15 | 3.6.3 build | `3.6.3` / `versionCode 20` signed APK/AAB built and verified (direct Shizuku + rish fixes + 3.6.2/3.6.1/3.6.0 features); 101 JVM tests, lintRelease 0 errors / 76 warnings; AAB contains no model weights or keystores; XML release notes 451-490 chars; AAB copied to `AndroidKeys/localwarmedge-v20-signed.aab` |
+| 2026-12-15 | 3.6.3 release | Git tag `v3.6.3` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.3 AAB awaits Play upload |
