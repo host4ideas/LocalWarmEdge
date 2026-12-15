@@ -1,6 +1,6 @@
 # LocalWarmEdge 3.0 — next-release plan
 
-> Current target: **3.6.3 / versionCode 20** (direct Canta-style Shizuku integration with `[[SHIZUKU]]` commands and Grant/Test Shizuku controls; fixed rish setup for read-only dex, PKG, stealth `MANAGER_APPLICATION_ID` and battery optimization; includes 3.6.2/3.6.1 Apache-2.0 license, edge-to-edge Play fix, code-mode harness, quick-start chips and Termux setup).
+> Current target: **3.6.4 / versionCode 21** (code-mode execution fixes: heredoc/fenced script commands, "use adb" mapped to `[[SHIZUKU]]` without `adb shell`, first-turn no-command nudge; Shizuku rish export notes now create `Download/Shizuku` first and setup defaults to it; includes 3.6.3 direct Shizuku integration and 3.6.2/3.6.1/3.6.0 features).
 >
 > This file is the source of truth across runs. Read it before starting work, update it after every
 > completed task, and commit the update together with the code.
@@ -888,6 +888,27 @@ Warm and Unload controls.
   APK-only `SHA256SUMS.txt`; uploaded APK digest matches the local SHA-256
   (`sha256:b658f609d82c6f46281fadec66b262b8093e400a669601c5ec1f07da711e3581`).
 
+### 3.6.4 release artifacts
+
+- Version `3.6.4` / `versionCode 21`; code-mode execution fixes (script heredocs/fenced blocks,
+  "use adb"/ADB requests mapped to `[[SHIZUKU]]` without `adb shell`, first-turn no-command nudge,
+  local output budget 1024 tokens) and rish export notes with `Download/Shizuku` folder + setup
+  command path; includes 3.6.3/3.6.2/3.6.1/3.6.0 features.
+- Signed AAB SHA-256: `237D0E0F75DB47E536017175C8EEAE113B9618083DA15C717D6E5F4A87FA44C5`.
+- Release APK SHA-256: `67E316C91FE4D42D31ED299F8695351842C245AA8ACFDFB12ACB7FC94394A21F`.
+- `jarsigner -verify`: `jar verified`; `bundletool`: `versionCode="21"`, `versionName="3.6.4"`;
+  `bundletool validate`: passed. `apksigner`: verified with v2 scheme, upload certificate SHA-1
+  `9D:B4:61:65:6F:2B:38:59:A2:84:5B:58:0C:84:56:84:75:E0:00:A6`. Release mapping keeps
+  `androidx.activity.EdgeToEdge`, `ComponentActivity`, `SystemBarStyle`, `ShizukuShellService` and
+  `IShizukuShellService`; release DEX also contains `ShizukuProvider`, `[[SHIZUKU]]` and
+  `Download/Shizuku`. AAB has no model weights or keystores.
+- `testDebugUnitTest`: 104 passed; `lintRelease`: 0 errors / 76 warnings.
+- AAB copied to `AndroidKeys/localwarmedge-v21-signed.aab` (SHA-256 matches the built AAB); both
+  APK and AAB also copied into local `store-builds/`.
+- Localized 3.6.4 release notes: XML-tag blocks in order en-US 484, de-DE 497, es-ES 493, fr-FR 496
+  characters (all under 500).
+- GitHub release: `PENDING`.
+
 ## P15 - Widget consolidation and deterministic targets
 
 **Status:** DONE — 2026-12-08
@@ -1514,3 +1535,4 @@ dialog and cross-model handoff path are implemented and tested.
 | 2026-12-15 | 3.6.3 build | `3.6.3` / `versionCode 20` signed APK/AAB built and verified (direct Shizuku + rish fixes + 3.6.2/3.6.1/3.6.0 features); 101 JVM tests, lintRelease 0 errors / 76 warnings; AAB contains no model weights or keystores; XML release notes 451-490 chars; AAB copied to `AndroidKeys/localwarmedge-v20-signed.aab` |
 | 2026-12-15 | 3.6.3 release | Git tag `v3.6.3` and GitHub release published with APK + APK-only checksums; uploaded APK SHA-256 verified; 3.6.3 AAB awaits Play upload |
 | 2026-12-15 | Code-mode/rish fixes | rish export notes now explain the folder picker cannot select Download itself: create `Download/Shizuku` first and export rish + rish_shizuku.dex there; setup command defaults to `$HOME/storage/shared/Download/Shizuku`. Agent prompts now state it can execute commands, show heredoc script creation, map "use adb"/ADB-level requests to `[[SHIZUKU]] <command>` without `adb shell`, and first-turn no-command nudge was added for local/remote agents. Parser accepts heredocs and fenced multi-line blocks; app strips/routes accidental `adb shell` prefixes to Shizuku. Skill v5 (bundled v6), README/CODE-MODE updated; 104 JVM tests |
+| 2026-12-15 | 3.6.4 build | `3.6.4` / `versionCode 21` signed APK/AAB built and verified (code-mode execution + rish export notes + 3.6.3/3.6.2/3.6.1/3.6.0 features); 104 JVM tests, lintRelease 0 errors / 76 warnings; AAB contains no model weights or keystores; XML release notes 484-497 chars; AAB copied to `AndroidKeys/localwarmedge-v21-signed.aab` and local `store-builds/` |
