@@ -26,6 +26,10 @@ lint-results*
 /app/benchmark/
 artifacts/
 
+# Local store builds (signed AAB / release APK archives; only .gitkeep is tracked)
+/store-builds/*
+!/store-builds/.gitkeep
+
 # Local machine configuration and signing material
 local.properties
 keystore.properties
